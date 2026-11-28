@@ -3,6 +3,7 @@ Third-party notices for the mermaid bundle (@mermaid-js/tiny) embedded in mdpeek
 ------------------------------------------------------------------------
 
 @mermaid-js/tiny@12.3.0 (MIT; from LICENSE)
+mermaid@12.3.0 (MIT; from LICENSE)
 
 The MIT License (MIT)
 

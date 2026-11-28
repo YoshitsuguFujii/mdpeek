@@ -3,4 +3,4 @@ source: npm @mermaid-js/tiny@12.3.0 dist/mermaid.tiny.js
 integrity: sha512-90BO2kQvmQWj9YjBX2IsLHCw61rN69dPTn5wFfDu+b9aT7qtzfzTA3wpKWeaRAKK85refSo9How5EOeY39DWfA==
 sha256: c41f5236091b83f524c4940f97a16b2b14a76f21ff84aea4fd6b66421d8a2a9a
 bundled: indirect, from the source map of npm mermaid@12.3.0 (integrity sha512-4113TdXeLAsMruJ79OpFL5O8+LTFXhQqZ260rF3tgUmiNAtRm4Uume04I+65PRN6yZ69J4f8rVYWW8zRk65UYw==) as an upper bound; excluded elkjs@0.12.0 (no "org.eclipse.elk" in the bundle)
-checked: 2026-11-28, npm audit found 0 vulnerabilities in 72 packages
+checked: 2026-11-28, npm audit found 0 vulnerabilities in 74 packages
