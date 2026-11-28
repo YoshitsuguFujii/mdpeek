@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -139,3 +140,72 @@ test("an update that fails a check leaves the assets directory unchanged", async
   assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
   assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
 });
+
+// A registry that serves hand-made tarballs, so update runs every step without the network.
+async function fakeRegistry({ license = "MIT", vulnerabilities = {} } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "mdpeek-registry-"));
+  const tarballs = new Map();
+  const publish = async (spec, files) => {
+    const dir = join(root, spec.replace(/\W/g, "_"));
+    for (const [path, content] of Object.entries(files)) {
+      await mkdir(join(dir, "package", path, ".."), { recursive: true });
+      await writeFile(join(dir, "package", path), content);
+    }
+    execFileSync("tar", ["-czf", join(dir, "package.tgz"), "-C", dir, "package"]);
+    tarballs.set(spec, await readFile(join(dir, "package.tgz")));
+  };
+  await publish("@mermaid-js/tiny@12.3.0", {
+    "package.json": JSON.stringify({ name: "@mermaid-js/tiny", license: "MIT" }),
+    LICENSE: "The MIT License (MIT)\n\nCopyright (c) mermaid",
+    "dist/mermaid.tiny.js": 'var DOMPurify="dompurify";',
+  });
+  await publish("mermaid@12.3.0", {
+    "package.json": JSON.stringify({ name: "mermaid", license: "MIT" }),
+    "dist/mermaid.min.js.map": JSON.stringify({
+      sources: ["../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs"],
+    }),
+  });
+  return {
+    integrity: async (spec) => integrityOf(tarballs.get(spec)),
+    pack: async (spec, dir) => {
+      await writeFile(join(dir, "package.tgz"), tarballs.get(spec));
+      return join(dir, "package.tgz");
+    },
+    install: async (dir) => {
+      await mkdir(join(dir, "node_modules/dompurify"), { recursive: true });
+      await writeFile(join(dir, "node_modules/dompurify/package.json"), JSON.stringify({ name: "dompurify", license }));
+      await writeFile(join(dir, "node_modules/dompurify/LICENSE"), "DOMPurify license text");
+    },
+    audit: async () => ({ vulnerabilities }),
+  };
+}
+
+test("an update that passes every check writes the bundle, its records and its notice", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+
+  await update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(), today: "2026-11-28" });
+
+  assert.deepEqual((await readdir(assets)).sort(), ["MERMAID_VERSION", "mermaid.LICENSE", "mermaid.NOTICE.txt", "mermaid.bundled.txt", "mermaid.min.js"]);
+  assert.equal(await readFile(join(assets, "mermaid.min.js"), "utf8"), 'var DOMPurify="dompurify";');
+  assert.equal(await readFile(join(assets, "mermaid.bundled.txt"), "utf8"), "dompurify@3.4.17\n");
+  assert.match(await readFile(join(assets, "mermaid.NOTICE.txt"), "utf8"), /dompurify@3\.4\.17 \(MIT; from LICENSE\)\n\nDOMPurify license text/);
+  assert.match(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), /^version: 12\.3\.0$/m);
+});
+
+for (const [name, options, message] of [
+  ["a license outside the allowlist", { license: "EPL-2.0" }, /dompurify@3\.4\.17.*EPL-2\.0/],
+  [
+    "a known vulnerability",
+    { vulnerabilities: { dompurify: { name: "dompurify", severity: "moderate", via: [{ title: "XSS", url: "https://github.com/advisories/GHSA-y", range: "<3.4.17" }] } } },
+    /vulnerabilities[\s\S]*dompurify \(moderate\)/,
+  ],
+]) {
+  test(`an update that finds ${name} leaves the assets directory unchanged`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "MERMAID_VERSION"), "version: 1.0.0\n");
+
+    await assert.rejects(update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(options) }), message);
+    assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
+    assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
+  });
+}
