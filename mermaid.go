@@ -9,7 +9,6 @@ var (
 	mermaidNotice string
 )
 
-// The notice travels inside the same inline script, so every copy of a preview keeps it.
 var mermaidLibrary = "/*!\n" + mermaidNotice + "*/\n" + mermaidBundle
 
 // Diagram sources and mermaid's messages are set with textContent; only SVG that mermaid produced under strict is set as HTML.

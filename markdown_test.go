@@ -18,7 +18,6 @@ func convert(t *testing.T, source string) markdownDocument {
 	return doc
 }
 
-// mermaidSources returns the diagram sources of the mermaid blocks in body, in document order, as the reader of the page sees them.
 func mermaidSources(body string) []string {
 	var sources []string
 	for _, match := range mermaidBlockElement.FindAllStringSubmatch(body, -1) {

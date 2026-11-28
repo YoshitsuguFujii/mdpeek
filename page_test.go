@@ -110,8 +110,14 @@ func TestPageWithoutAMermaidBlockCarriesNoMermaidScriptStyleOrNotice(t *testing.
 	if strings.Contains(page, "@mermaid-js/tiny@") {
 		t.Error("page carries the mermaid notice")
 	}
-	if style := styleElement.FindStringSubmatch(renderPage(t, documentWithMermaid, "diagram.md"))[1]; !strings.HasPrefix(style, styleElement.FindStringSubmatch(plain)[1]) || len(style) == len(styleElement.FindStringSubmatch(plain)[1]) {
-		t.Error("page with mermaid does not add its style after the common style")
+}
+
+func TestPageWithMermaidAddsItsStyleAfterTheCommonStyle(t *testing.T) {
+	style := styleElement.FindStringSubmatch(renderPage(t, documentWithMermaid, "diagram.md"))[1]
+	common := styleElement.FindStringSubmatch(renderPage(t, documentWithoutTheTopics, "diagram.md"))[1]
+
+	if !strings.HasPrefix(style, common) || len(style) == len(common) {
+		t.Errorf("style of a page with mermaid does not extend the common style:\n%s", style)
 	}
 }
 
