@@ -16,6 +16,7 @@ import {
   main,
   update,
   verifyIntegrity,
+  writeAssets,
 } from "./update-mermaid.mjs";
 
 const integrityOf = (data) => "sha512-" + createHash("sha512").update(data).digest("base64");
@@ -163,6 +164,25 @@ test("an update that fails a check leaves the assets directory unchanged", async
 
   await assert.rejects(update("12.3.0", { assetsDir: assets, registry }), /integrity/);
   assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
+  assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
+});
+
+test("a write that fails part way leaves no temporary file and the old record", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "MERMAID_VERSION"), "version: 1.0.0\n");
+
+  await assert.rejects(writeAssets(assets, { MERMAID_VERSION: "version: 12.3.0\n", "mermaid.LICENSE": 42 }));
+  assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
+  assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
+});
+
+test("a replacement that fails part way leaves no temporary file and the old record, which is replaced last", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "MERMAID_VERSION"), "version: 1.0.0\n");
+  await mkdir(join(assets, "mermaid.min.js", "blocker"), { recursive: true });
+
+  await assert.rejects(writeAssets(assets, { MERMAID_VERSION: "version: 12.3.0\n", "mermaid.min.js": "bundle" }));
+  assert.deepEqual((await readdir(assets)).sort(), ["MERMAID_VERSION", "mermaid.min.js"]);
   assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
 });
 

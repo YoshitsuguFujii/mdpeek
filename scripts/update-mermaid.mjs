@@ -270,13 +270,20 @@ function noticeText(notices) {
   return [header, ...sections].join("\n\n" + "-".repeat(72) + "\n\n") + "\n";
 }
 
-async function writeAssets(assetsDir, files) {
+// MERMAID_VERSION is replaced last, so a replacement that fails part way never records a bundle that is not in place.
+export async function writeAssets(assetsDir, files) {
+  const names = Object.keys(files).sort((a, b) => (a === "MERMAID_VERSION") - (b === "MERMAID_VERSION"));
+  const temporary = (name) => join(assetsDir, `.${name}.tmp`);
   await mkdir(assetsDir, { recursive: true });
-  for (const [name, content] of Object.entries(files)) {
-    await writeFile(join(assetsDir, `.${name}.tmp`), content);
-  }
-  for (const name of Object.keys(files)) {
-    await rename(join(assetsDir, `.${name}.tmp`), join(assetsDir, name));
+  try {
+    for (const name of names) {
+      await writeFile(temporary(name), files[name]);
+    }
+    for (const name of names) {
+      await rename(temporary(name), join(assetsDir, name));
+    }
+  } finally {
+    await Promise.all(names.map((name) => rm(temporary(name), { force: true })));
   }
 }
 
