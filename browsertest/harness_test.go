@@ -2,6 +2,7 @@ package browsertest
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -216,9 +217,15 @@ func (p *preview) record(event any) {
 // waitForDiagrams waits until the initialization script has handled every block.
 func (p *preview) waitForDiagrams() {
 	p.t.Helper()
-	if _, err := chromedp.Run(p.ctx, chromedp.Poll[bool](`document.documentElement.dataset.mermaidDone === "1"`, chromedp.WithPollingTimeout(30*time.Second))); err != nil {
+	if err := p.poll(`document.documentElement.dataset.mermaidDone === "1"`); err != nil {
 		p.t.Fatalf("diagrams did not finish: %v; console: %q", err, p.consoleMessages())
 	}
+}
+
+// poll waits until the expression is true in the page.
+func (p *preview) poll(expression string) error {
+	_, err := chromedp.Run(p.ctx, chromedp.Poll[bool](expression, chromedp.WithPollingTimeout(30*time.Second)))
+	return err
 }
 
 func evaluate[T any](p *preview, expression string) T {
@@ -299,4 +306,20 @@ func (p *preview) strayBodyElements() []string {
 	return evaluate[[]string](p, `[...document.body.children]
   .filter((e) => !["HEADER", "MAIN", "SCRIPT"].includes(e.tagName) && !e.matches("a.back-to-top"))
   .map((e) => e.outerHTML.slice(0, 120))`)
+}
+
+// coveredElements returns the selectors whose element is not what a click at its center reaches, such as an element under a fixed overlay.
+func (p *preview) coveredElements(selectors ...string) []string {
+	p.t.Helper()
+	list, err := json.Marshal(selectors)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return evaluate[[]string](p, `(`+string(list)+`).filter((selector) => {
+  const element = document.querySelector(selector);
+  if (!element) return true;
+  const box = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return !element.contains(hit);
+})`)
 }
