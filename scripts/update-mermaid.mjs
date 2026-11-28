@@ -145,11 +145,7 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
   requireFullVersion(version);
   const work = await mkdtemp(join(tmpdir(), "mdpeek-mermaid-"));
   try {
-    const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);
-    const full = await fetchPackage(registry, `mermaid@${version}`, work);
-    const bundle = await readFile(join(tiny.dir, "dist/mermaid.tiny.js"), "utf8");
-    const { kept, excluded } = excludeAbsentPackages(await bundledPackagesOf(full.dir), bundle);
-    checkPackagePathsListed(bundle, kept);
+    const { tiny, full, bundle, kept, excluded } = await bundledListOf(registry, version, work);
 
     const installed = await installPackages(registry, kept, join(work, "packages"));
     const notices = [await noticeOf(`@mermaid-js/tiny@${version}`, tiny.dir)];
@@ -267,6 +263,15 @@ async function fetchPackage(registry, spec, work) {
   verifyIntegrity(spec, await readFile(tarball), integrity);
   await run("tar", ["-xzf", tarball, "-C", dir]);
   return { integrity, dir: join(dir, "package") };
+}
+
+async function bundledListOf(registry, version, work) {
+  const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);
+  const full = await fetchPackage(registry, `mermaid@${version}`, work);
+  const bundle = await readFile(join(tiny.dir, "dist/mermaid.tiny.js"), "utf8");
+  const { kept, excluded } = excludeAbsentPackages(await bundledPackagesOf(full.dir), bundle);
+  checkPackagePathsListed(bundle, kept);
+  return { tiny, full, bundle, kept, excluded };
 }
 
 async function bundledPackagesOf(mermaidDir) {
