@@ -66,7 +66,7 @@ func render(path string, source []byte, title string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	scripts := pageScripts()
+	scripts := pageScripts(doc)
 	data := struct {
 		Title        string
 		Filename     string
@@ -80,7 +80,7 @@ func render(path string, source []byte, title string) ([]byte, error) {
 		Filename:     filepath.Base(path),
 		Path:         path,
 		Body:         doc.Body,
-		CSS:          pageStyles(),
+		CSS:          pageStyles(doc),
 		Scripts:      scripts,
 		ScriptHashes: scriptHashes(scripts),
 	}
@@ -91,11 +91,11 @@ func render(path string, source []byte, title string) ([]byte, error) {
 	return page.Bytes(), nil
 }
 
-func pageScripts() []template.JS {
+func pageScripts(doc markdownDocument) []template.JS {
 	return []template.JS{template.JS(backToTopScript)}
 }
 
-func pageStyles() template.CSS {
+func pageStyles(doc markdownDocument) template.CSS {
 	return template.CSS(stylesheet)
 }
 
