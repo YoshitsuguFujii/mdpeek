@@ -233,7 +233,11 @@ function pnpmPackagesIn(text) {
     if (!dir.startsWith(prefix)) {
       throw new Error(`${path}: the pnpm directory ${dir} does not start with ${prefix}; update the extraction before trusting the package list`);
     }
-    return { name, version: dir.slice(prefix.length).split("_")[0] };
+    const version = dir.slice(prefix.length).split("_")[0];
+    if (!version) {
+      throw new Error(`${path}: the pnpm directory ${dir} has no version after ${prefix}; update the extraction before trusting the package list`);
+    }
+    return { name, version };
   });
 }
 

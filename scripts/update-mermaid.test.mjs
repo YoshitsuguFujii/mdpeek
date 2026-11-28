@@ -77,6 +77,14 @@ for (const dir of ["other@1.0.0", "d3", "dompurify", "dompurify+3.4.17"]) {
   });
 }
 
+for (const dir of ["dompurify@", "dompurify@_d3-selection@3.0.0"]) {
+  test(`a pnpm path whose directory ${dir} has no version stops the update`, () => {
+    const sourceMap = JSON.stringify({ sources: [`../../../node_modules/.pnpm/${dir}/node_modules/dompurify/dist/purify.es.mjs`] });
+
+    assert.throws(() => bundledPackages(sourceMap, mermaidManifest), (error) => error.message.includes(`.pnpm/${dir}/node_modules/dompurify/`));
+  });
+}
+
 // The parser of the mermaid repository is built into its dist with esbuild, which leaves the path of each package it bundles.
 const parserChunk = [
   "// ../../node_modules/.pnpm/langium@4.4.0/node_modules/langium/lib/index.js",
