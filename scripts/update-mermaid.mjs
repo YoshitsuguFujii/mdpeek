@@ -200,13 +200,18 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
   }
 }
 
+const LISTED_PACKAGE = /^((?:@[^\s/@]+\/)?[^\s/@]+)@([^\s/@]+)$/;
+
 function listedPackages(list) {
   const packages = list
     .split("\n")
     .filter(Boolean)
     .map((line) => {
-      const at = line.lastIndexOf("@");
-      return { name: line.slice(0, at), version: line.slice(at + 1) };
+      const match = line.match(LISTED_PACKAGE);
+      if (!match) {
+        throw new Error(`assets/mermaid.bundled.txt has the line ${JSON.stringify(line)}, which is not name@version`);
+      }
+      return { name: match[1], version: match[2] };
     });
   if (packages.length === 0) {
     throw new Error("assets/mermaid.bundled.txt lists no package; the audit would cover nothing");

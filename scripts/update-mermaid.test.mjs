@@ -373,6 +373,51 @@ for (const [name, list] of [
   });
 }
 
+for (const [name, line] of [
+  ["a line without an @", "dompurify"],
+  ["a line of a scoped name alone", "@braintree/sanitize-url"],
+  ["a line of a name and an @ alone", "dompurify@"],
+  ["a line of an @ and a version alone", "@3.4.17"],
+  ["a line ending with a CR", "dompurify@3.4.17\r"],
+  ["a line of a CR alone", "\r"],
+  ["a line of spaces alone", "   "],
+  ["a line with a space in the version", "dompurify@3.4.17 "],
+  ["a line with a / outside the scope", "d3/path@1.0.9"],
+]) {
+  const list = `mermaid@12.3.0\n${line}\n`;
+
+  test(`an audit of a bundled list with ${name} is rejected and names the line`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "mermaid.bundled.txt"), list);
+
+    await assert.rejects(audit(undefined, { assetsDir: assets, registry: await fakeRegistry() }), (error) => error.message.includes(JSON.stringify(line)));
+  });
+
+  test(`the audit command exits with 1 on a bundled list with ${name}`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "mermaid.bundled.txt"), list);
+
+    assert.equal(await main(["audit"], { assetsDir: assets, registry: await fakeRegistry() }), 1);
+  });
+}
+
+test("an audit of a bundled list of CRLF blank lines is rejected, not 2 packages", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "mermaid.bundled.txt"), "\r\n\r\n");
+
+  await assert.rejects(audit(undefined, { assetsDir: assets, registry: await fakeRegistry() }), (error) => error.message.includes(JSON.stringify("\r")));
+});
+
+test("an audit of a bundled list ending with a newline reads every listed package", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "mermaid.bundled.txt"), "@braintree/sanitize-url@7.1.2\n\nd3-path@1.0.9\n");
+  const registry = await fakeRegistry();
+
+  await audit(undefined, { assetsDir: assets, registry });
+
+  assert.deepEqual(registry.audited.sort(), ["@braintree/sanitize-url@7.1.2", "d3-path@1.0.9"]);
+});
+
 test("an audit of a version audits exactly the packages an update to that version lists", async () => {
   const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
   await update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(), today: "2026-11-28" });
