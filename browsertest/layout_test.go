@@ -42,3 +42,11 @@ func TestALocalImageLoadsInADocumentWithADiagram(t *testing.T) {
 		t.Errorf("image natural width %d, want the 40 of the file", width)
 	}
 }
+
+func TestTheTitleOptionNamesTheTabOfADocumentWithDiagrams(t *testing.T) {
+	p := openPreview(t, generatePreview(t, "diagrams.md", "--title", "Review notes"), light)
+	p.waitForDiagrams()
+	if title := evaluate[string](p, `document.title`); title != "Review notes" {
+		t.Errorf("title %q, want Review notes", title)
+	}
+}
