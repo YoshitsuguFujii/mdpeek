@@ -2,7 +2,7 @@
 // Maintainer tool for the mermaid bundled in assets/. Requires Node and npm; mdpeek users do not need it.
 //
 //   node scripts/update-mermaid.mjs update <version>   replace assets/ with @mermaid-js/tiny@<version>
-//   node scripts/update-mermaid.mjs audit [<version>]  npm audit the bundled packages (or those of mermaid@<version>)
+//   node scripts/update-mermaid.mjs audit [<version>]  npm audit assets/mermaid.bundled.txt (or the list an update to <version> would write)
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -145,12 +145,12 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
   requireFullVersion(version);
   const work = await mkdtemp(join(tmpdir(), "mdpeek-mermaid-"));
   try {
-    const { tiny, full, bundle, kept, excluded } = await bundledListOf(registry, version, work);
+    const { tiny, full, bundle, packages, excluded } = await bundledListOf(registry, version, work);
 
-    const installed = await installPackages(registry, kept, join(work, "packages"));
-    const notices = [await noticeOf(`@mermaid-js/tiny@${version}`, tiny.dir)];
-    for (const pkg of kept) {
-      notices.push(await noticeOf(`${pkg.name}@${pkg.version}`, join(installed, "node_modules", alias(pkg, kept))));
+    const installed = await installPackages(registry, packages, join(work, "packages"));
+    const notices = [];
+    for (const pkg of packages) {
+      notices.push(await noticeOf(`${pkg.name}@${pkg.version}`, pkg.dir ?? join(installed, "node_modules", alias(pkg, packages))));
     }
     const notice = noticeText(notices);
     checkEmbeddedLibrary(notice, bundle);
@@ -167,13 +167,13 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
       `sha256: ${createHash("sha256").update(bundle).digest("hex")}`,
       `bundled: indirect, from the source map of npm mermaid@${version} (integrity ${full.integrity}) as an upper bound` +
         excluded.map((pkg) => `; excluded ${pkg.name}@${pkg.version} (no "${pkg.marker}" in the bundle)`).join(""),
-      `checked: ${today}, npm audit found 0 vulnerabilities in ${kept.length} packages`,
+      `checked: ${today}, npm audit found 0 vulnerabilities in ${packages.length} packages`,
     ];
     await writeAssets(assetsDir, {
       "mermaid.min.js": bundle,
       "mermaid.LICENSE": await readFile(join(tiny.dir, "LICENSE"), "utf8"),
       "mermaid.NOTICE.txt": notice,
-      "mermaid.bundled.txt": kept.map((pkg) => `${pkg.name}@${pkg.version}\n`).join(""),
+      "mermaid.bundled.txt": packages.map((pkg) => `${pkg.name}@${pkg.version}\n`).join(""),
       MERMAID_VERSION: record.join("\n") + "\n",
     });
   } finally {
@@ -187,8 +187,7 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
     let packages;
     if (version) {
       requireFullVersion(version);
-      const full = await fetchPackage(registry, `mermaid@${version}`, work);
-      packages = await bundledPackagesOf(full.dir);
+      ({ packages } = await bundledListOf(registry, version, work));
     } else {
       packages = (await readFile(join(assetsDir, "mermaid.bundled.txt"), "utf8"))
         .split("\n")
@@ -265,13 +264,15 @@ async function fetchPackage(registry, spec, work) {
   return { integrity, dir: join(dir, "package") };
 }
 
+// The list starts with the bundle itself and mermaid, which it is built from, since advisories name either one; update and audit both cover this list.
 async function bundledListOf(registry, version, work) {
   const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);
   const full = await fetchPackage(registry, `mermaid@${version}`, work);
   const bundle = await readFile(join(tiny.dir, "dist/mermaid.tiny.js"), "utf8");
   const { kept, excluded } = excludeAbsentPackages(await bundledPackagesOf(full.dir), bundle);
   checkPackagePathsListed(bundle, kept);
-  return { tiny, full, bundle, kept, excluded };
+  const packages = [{ name: "@mermaid-js/tiny", version, dir: tiny.dir }, { name: "mermaid", version, dir: full.dir }, ...kept];
+  return { tiny, full, bundle, packages, excluded };
 }
 
 async function bundledPackagesOf(mermaidDir) {

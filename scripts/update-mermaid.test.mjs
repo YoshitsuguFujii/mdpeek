@@ -249,7 +249,13 @@ test("an audit of a version that is not a full version is rejected", async () =>
   await assert.rejects(audit("latest", { assetsDir: tmpdir(), registry: await fakeRegistry() }), /full version/);
 });
 
+const packagesOf = async (dir) =>
+  Object.values(JSON.parse(await readFile(join(dir, "package.json"), "utf8")).dependencies).map((spec) => spec.replace(/^npm:/, ""));
+
+const listedIn = (list) => list.split("\n").filter(Boolean);
+
 // A registry that serves hand-made tarballs, so update runs every step without the network.
+// Its audit reports a vulnerability only for a package the audited manifest depends on, and keeps what that manifest lists.
 async function fakeRegistry({ license = "MIT", licenseText = "DOMPurify license text", vulnerabilities = {}, auditReport, bundle = 'var DOMPurify="dompurify";' } = {}) {
   const root = await mkdtemp(join(tmpdir(), "mdpeek-registry-"));
   const tarballs = new Map();
@@ -269,11 +275,16 @@ async function fakeRegistry({ license = "MIT", licenseText = "DOMPurify license 
   });
   await publish("mermaid@12.3.0", {
     "package.json": JSON.stringify({ name: "mermaid", license: "MIT" }),
+    LICENSE: "The MIT License (MIT)\n\nCopyright (c) mermaid",
     "dist/mermaid.min.js.map": JSON.stringify({
-      sources: ["../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs"],
+      sources: [
+        "../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs",
+        "../../../node_modules/.pnpm/elkjs@0.12.0/node_modules/elkjs/lib/elk.bundled.js",
+      ],
     }),
   });
-  return {
+  const registry = {
+    audited: null,
     integrity: async (spec) => integrityOf(tarballs.get(spec)),
     pack: async (spec, dir) => {
       await writeFile(join(dir, "package.tgz"), tarballs.get(spec));
@@ -285,9 +296,17 @@ async function fakeRegistry({ license = "MIT", licenseText = "DOMPurify license 
       await writeFile(join(dir, "node_modules/dompurify/LICENSE"), licenseText);
     },
     lock: async () => {},
-    audit: async () => auditReport ?? { vulnerabilities, metadata: { vulnerabilities: { total: Object.keys(vulnerabilities).length } } },
+    audit: async (dir) => {
+      registry.audited = await packagesOf(dir);
+      const names = new Set(registry.audited.map((id) => id.slice(0, id.lastIndexOf("@"))));
+      const found = Object.fromEntries(Object.entries(vulnerabilities).filter(([name]) => names.has(name)));
+      return auditReport ?? { vulnerabilities: found, metadata: { vulnerabilities: { total: Object.keys(found).length } } };
+    },
   };
+  return registry;
 }
+
+const advisoryFor = (name) => ({ [name]: { name, severity: "high", via: [{ title: "XSS", url: "https://github.com/advisories/GHSA-z", range: "<12.3.1" }] } });
 
 test("an update that passes every check writes the bundle, its records and its notice", async () => {
   const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
@@ -298,9 +317,43 @@ test("an update that passes every check writes the bundle, its records and its n
 
   assert.deepEqual((await readdir(assets)).sort(), ["MERMAID_VERSION", "mermaid.LICENSE", "mermaid.NOTICE.txt", "mermaid.bundled.txt", "mermaid.min.js"]);
   assert.equal(await readFile(join(assets, "mermaid.min.js"), "utf8"), bundle);
-  assert.equal(await readFile(join(assets, "mermaid.bundled.txt"), "utf8"), "dompurify@3.4.17\n");
-  assert.match(await readFile(join(assets, "mermaid.NOTICE.txt"), "utf8"), /dompurify@3\.4\.17 \(MIT; from LICENSE\)\n\nDOMPurify license text/);
+  assert.equal(await readFile(join(assets, "mermaid.bundled.txt"), "utf8"), "@mermaid-js/tiny@12.3.0\nmermaid@12.3.0\ndompurify@3.4.17\n");
+  const notice = await readFile(join(assets, "mermaid.NOTICE.txt"), "utf8");
+  assert.match(notice, /@mermaid-js\/tiny@12\.3\.0 \(MIT; from LICENSE\)\nmermaid@12\.3\.0 \(MIT; from LICENSE\)\n\nThe MIT License \(MIT\)\n\nCopyright \(c\) mermaid/);
+  assert.match(notice, /dompurify@3\.4\.17 \(MIT; from LICENSE\)\n\nDOMPurify license text/);
   assert.match(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), /^version: 12\.3\.0$/m);
+  assert.match(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), /^checked: 2026-11-28, npm audit found 0 vulnerabilities in 3 packages$/m);
+});
+
+test("an update audits exactly the packages it writes to the bundled list, the mermaid bundle itself included", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  const registry = await fakeRegistry();
+
+  await update("12.3.0", { assetsDir: assets, registry, today: "2026-11-28" });
+
+  const listed = listedIn(await readFile(join(assets, "mermaid.bundled.txt"), "utf8"));
+  assert.deepEqual(registry.audited.sort(), [...listed].sort());
+  assert.ok(listed.includes("mermaid@12.3.0") && listed.includes("@mermaid-js/tiny@12.3.0"));
+});
+
+test("an audit audits exactly the packages of the bundled list", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "mermaid.bundled.txt"), "@mermaid-js/tiny@12.3.0\ndompurify@3.4.17\nmermaid@12.3.0\n");
+  const registry = await fakeRegistry();
+
+  await audit(undefined, { assetsDir: assets, registry });
+
+  assert.deepEqual(registry.audited.sort(), ["@mermaid-js/tiny@12.3.0", "dompurify@3.4.17", "mermaid@12.3.0"]);
+});
+
+test("an audit of a version audits exactly the packages an update to that version lists", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(), today: "2026-11-28" });
+  const registry = await fakeRegistry();
+
+  await audit("12.3.0", { assetsDir: tmpdir(), registry });
+
+  assert.deepEqual(registry.audited.sort(), listedIn(await readFile(join(assets, "mermaid.bundled.txt"), "utf8")).sort());
 });
 
 test("a license text with CRLF or CR line endings is written to the notice with LF line endings", async () => {
@@ -322,6 +375,8 @@ for (const [name, options, message] of [
     /vulnerabilities[\s\S]*dompurify \(moderate\)/,
   ],
   ["an audit report from an unreachable registry", { auditReport: unreachableRegistryReport }, /npm audit.*registry\.npmjs\.org/],
+  ["a known vulnerability in mermaid itself", { vulnerabilities: advisoryFor("mermaid") }, /vulnerabilities[\s\S]*mermaid \(high\)/],
+  ["a known vulnerability in @mermaid-js/tiny itself", { vulnerabilities: advisoryFor("@mermaid-js/tiny") }, /vulnerabilities[\s\S]*@mermaid-js\/tiny \(high\)/],
   [
     "a package path in the bundle that the package list lacks",
     { bundle: 'var a=$r({"../../node_modules/.pnpm/vscode-jsonrpc@9.0.3/node_modules/vscode-jsonrpc/lib/common/is.js"(e){}});' },
@@ -358,5 +413,11 @@ for (const [name, options, code] of [
     await writeFile(join(assets, "mermaid.bundled.txt"), "dompurify@3.4.17\n");
 
     assert.equal(await main(["audit"], { assetsDir: assets, registry: await fakeRegistry(options) }), code);
+  });
+}
+
+for (const name of ["mermaid", "@mermaid-js/tiny"]) {
+  test(`the audit command for a version exits with 1 on a known vulnerability in ${name} itself`, async () => {
+    assert.equal(await main(["audit", "12.3.0"], { assetsDir: tmpdir(), registry: await fakeRegistry({ vulnerabilities: advisoryFor(name) }) }), 1);
   });
 }
