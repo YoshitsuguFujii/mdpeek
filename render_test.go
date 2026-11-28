@@ -8,25 +8,26 @@ import (
 )
 
 func TestRenderedPageIsByteIdenticalToTheRecordedPreview(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join("testdata", "sample.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	cases := []struct {
 		name   string
+		input  string
 		title  string
 		golden string
 	}{
-		{"title defaults to the file name", "sample.md", "sample.html"},
-		{"title given by the title option", "レビュー資料", "sample-custom-title.html"},
+		{"sample.md titled sample.md", "sample.md", "sample.md", "sample.html"},
+		{"sample.md titled レビュー資料", "sample.md", "レビュー資料", "sample-custom-title.html"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			source, err := os.ReadFile(filepath.Join("testdata", c.input))
+			if err != nil {
+				t.Fatal(err)
+			}
 			want, err := os.ReadFile(filepath.Join("testdata", c.golden))
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := render("/home/user/notes/sample.md", source, c.title)
+			got, err := render("/home/user/notes/"+c.input, source, c.title)
 			if err != nil {
 				t.Fatal(err)
 			}
