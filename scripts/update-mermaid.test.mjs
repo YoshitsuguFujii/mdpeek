@@ -391,6 +391,7 @@ for (const [name, line] of [
   ["a line of spaces alone", "   "],
   ["a line with a space in the version", "dompurify@3.4.17 "],
   ["a line with a / outside the scope", "d3/path@1.0.9"],
+  ["a line with a second @", "dompurify@3.4.17@1"],
 ]) {
   const list = `mermaid@12.3.0\n${line}\n`;
 
@@ -416,7 +417,7 @@ test("an audit of a bundled list of CRLF blank lines is rejected, not 2 packages
   await assert.rejects(audit(undefined, { assetsDir: assets, registry: await fakeRegistry() }), (error) => error.message.includes(JSON.stringify("\r")));
 });
 
-test("an audit of a bundled list ending with a newline reads every listed package", async () => {
+test("an audit of a bundled list with a blank line between packages skips the blank line and audits every listed package", async () => {
   const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
   await writeFile(join(assets, "mermaid.bundled.txt"), "@braintree/sanitize-url@7.1.2\n\nd3-path@1.0.9\n");
   const registry = await fakeRegistry();
