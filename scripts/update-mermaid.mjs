@@ -81,16 +81,19 @@ export function licenseSection(readme) {
   return lines.slice(start, end < 0 ? undefined : end).join("\n").trim();
 }
 
-export function checkInlineScript(label, text, { comment = false } = {}) {
-  if (/<\/script/i.test(text)) {
-    throw new Error(`${label}: contains </script, which would end the inline script`);
+// Checks the script exactly as mermaid.go embeds it, so a sequence split between the notice and the bundle is caught too.
+export function checkEmbeddedLibrary(notice, bundle) {
+  const comment = "/*!\n" + notice + "*/";
+  const library = comment + "\n" + bundle;
+  if (/<\/script/i.test(library)) {
+    throw new Error("mermaid library: contains </script, which would end the inline script");
   }
-  const commentOpen = text.indexOf("<!--");
-  if (commentOpen >= 0 && /<script/i.test(text.slice(commentOpen))) {
-    throw new Error(`${label}: contains <!-- followed by <script, which would break the inline script`);
+  const commentOpen = library.indexOf("<!--");
+  if (commentOpen >= 0 && /<script/i.test(library.slice(commentOpen))) {
+    throw new Error("mermaid library: contains <!-- followed by <script, which would break the inline script");
   }
-  if (comment && text.includes("*/")) {
-    throw new Error(`${label}: contains */, which would end the license comment`);
+  if (library.indexOf("*/") !== comment.length - 2) {
+    throw new Error("mermaid library: the notice contains */, which would end the license comment");
   }
 }
 
@@ -128,8 +131,7 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
       notices.push(await noticeOf(`${pkg.name}@${pkg.version}`, join(installed, "node_modules", alias(pkg, kept))));
     }
     const notice = noticeText(notices);
-    checkInlineScript("mermaid.NOTICE.txt", notice, { comment: true });
-    checkInlineScript("mermaid.tiny.js", bundle);
+    checkEmbeddedLibrary(notice, bundle);
 
     const findings = auditFindings(await registry.audit(installed));
     if (findings.length > 0) {

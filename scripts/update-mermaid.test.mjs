@@ -10,7 +10,7 @@ import {
   auditFindings,
   bundledPackages,
   chooseLicense,
-  checkInlineScript,
+  checkEmbeddedLibrary,
   excludeAbsentPackages,
   licenseSection,
   main,
@@ -104,16 +104,20 @@ test("the license section of a README runs from its heading to the next heading 
   assert.equal(licenseSection("# no license here\n"), null);
 });
 
-test("text that would end the inline script element early is rejected", () => {
-  assert.doesNotThrow(() => checkInlineScript("bundle", 'a="<!-- x -->";b="<scrip"+"t>"'));
-  assert.throws(() => checkInlineScript("bundle", 'a="</SCRIPT>"'), /bundle/);
-  assert.throws(() => checkInlineScript("bundle", 'a="<!--";b="<script>"'), /bundle/);
+test("a library whose license comment and bundle cannot end the inline script early is accepted", () => {
+  assert.doesNotThrow(() => checkEmbeddedLibrary("Copyright (c) 2016", 'a="<!-- x -->";b="<scrip"+"t>";/* c */'));
 });
 
-test("text that would end the license comment early is rejected", () => {
-  assert.doesNotThrow(() => checkInlineScript("notice", "Copyright (c) 2016", { comment: true }));
-  assert.throws(() => checkInlineScript("notice", "see /* and */ here", { comment: true }), /notice/);
-});
+for (const [name, notice, bundle] of [
+  ["</script in the bundle", "notice", 'a="</SCRIPT>"'],
+  ["<!-- followed by <script in the bundle", "notice", 'a="<!--";b="<script>"'],
+  ["<!-- in the notice followed by <script in the bundle", "see <!--", 'b="<script>"'],
+  ["*/ in the notice", "see /* and */ here", "a=1"],
+]) {
+  test(`a library with ${name} is rejected`, () => {
+    assert.throws(() => checkEmbeddedLibrary(notice, bundle), /mermaid library/);
+  });
+}
 
 test("audit findings name each vulnerable package with its severity and affected range", () => {
   const report = {

@@ -44,18 +44,15 @@ func TestBundledMermaidShipsItsLicenseAndANoticeForTheRecordedVersion(t *testing
 	}
 }
 
-func TestBundledMermaidAndNoticeCannotEndTheInlineScriptEarly(t *testing.T) {
-	notice := readAsset(t, "mermaid.NOTICE.txt")
-	if strings.Contains(notice, "*/") {
-		t.Error("assets/mermaid.NOTICE.txt contains */, which would end the license comment")
+func TestEmbeddedMermaidLibraryCannotEndTheInlineScriptEarly(t *testing.T) {
+	lower := strings.ToLower(mermaidLibrary)
+	if strings.Contains(lower, "</script") {
+		t.Error("the embedded mermaid library contains </script")
 	}
-	for name, text := range map[string]string{"mermaid.NOTICE.txt": notice, "mermaid.min.js": readAsset(t, "mermaid.min.js")} {
-		lower := strings.ToLower(text)
-		if strings.Contains(lower, "</script") {
-			t.Errorf("assets/%s contains </script", name)
-		}
-		if open := strings.Index(lower, "<!--"); open >= 0 && strings.Contains(lower[open:], "<script") {
-			t.Errorf("assets/%s contains <!-- followed by <script", name)
-		}
+	if open := strings.Index(lower, "<!--"); open >= 0 && strings.Contains(lower[open:], "<script") {
+		t.Error("the embedded mermaid library contains <!-- followed by <script")
+	}
+	if end, want := strings.Index(mermaidLibrary, "*/"), len("/*!\n"+mermaidNotice); end != want {
+		t.Errorf("the license comment ends at %d, before the end of assets/mermaid.NOTICE.txt at %d", end, want)
 	}
 }
