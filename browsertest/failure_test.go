@@ -3,6 +3,8 @@ package browsertest
 import (
 	"strings"
 	"testing"
+
+	"github.com/chromedp/cdproto/page"
 )
 
 // assertFailed checks that a block shows why it failed, keeps its source readable, and shows no diagram.
@@ -83,4 +85,26 @@ func TestOnlyTheDiagramTypesThatTheBundledMermaidLacksFail(t *testing.T) {
 	if stray := p.strayBodyElements(); len(stray) != 0 {
 		t.Errorf("elements left in <body>: %q", stray)
 	}
+}
+
+// The page script is not changed: a script that Chrome adds to the document makes inserting the second diagram throw after it is inserted.
+const insertionFailsForTheSecondBlock = `const prepend = Element.prototype.prepend;
+Element.prototype.prepend = function (...nodes) {
+  prepend.apply(this, nodes);
+  if (this === document.querySelectorAll(".mermaid-block")[1]) throw new Error("inserting the diagram failed");
+};`
+
+func TestADiagramThatFailsAfterItIsInsertedShowsOnlyTheErrorAndTheNextOnesStillRender(t *testing.T) {
+	p := openPreview(t, generatePreview(t, "diagrams.md"), light,
+		call(page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: insertionFailsForTheSecondBlock}))
+	p.waitForDiagrams()
+	blocks := p.blocks()
+	if len(blocks) != 5 {
+		t.Fatalf("got %d blocks, want 5", len(blocks))
+	}
+	assertFailed(t, 1, blocks[1], "sequenceDiagram\n  Alice->>Bob: Hello Bob\n  Bob-->>Alice: Hi Alice")
+	if !strings.Contains(blocks[1].Error, "inserting the diagram failed") {
+		t.Errorf("block 1: reason %q does not tell what failed", blocks[1].Error)
+	}
+	assertRendered(t, blocks[2:], [][]string{{"受付", "承認待ち"}, {`1 < 2 & 3 > 2 "double" 'single'`}, {"Indented first", "Indented second"}})
 }

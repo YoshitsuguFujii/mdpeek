@@ -48,6 +48,7 @@ const mermaidInitScript = `(async () => {
       }
       block.dataset.mermaidState = "rendered";
     } catch (error) {
+      block.querySelector(":scope > .mermaid-diagram")?.remove();
       fail(block, String((error && error.message) || error));
     }
   }
