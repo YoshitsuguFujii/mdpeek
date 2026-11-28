@@ -97,6 +97,9 @@ func pnpmPackageID(dir, name string) (string, error) {
 		return "", fmt.Errorf("the pnpm directory %s of %s does not start with %s; update the extraction before trusting the package list", dir, name, prefix)
 	}
 	version, _, _ := strings.Cut(rest, "_")
+	if version == "" {
+		return "", fmt.Errorf("the pnpm directory %s of %s has no version after %s; update the extraction before trusting the package list", dir, name, prefix)
+	}
 	return name + "@" + version, nil
 }
 
@@ -121,6 +124,17 @@ func TestPnpmPackageIDRejectsADirectoryThatDoesNotStartWithTheNameAndAnAt(t *tes
 	} {
 		if got, err := pnpmPackageID(c.dir, c.name); err == nil {
 			t.Errorf("pnpmPackageID(%q, %q) = %q, want an error for a directory of another layout", c.dir, c.name, got)
+		}
+	}
+}
+
+func TestPnpmPackageIDRejectsADirectoryWithoutAVersion(t *testing.T) {
+	for _, c := range []struct{ dir, name string }{
+		{"dompurify@", "dompurify"},
+		{"dompurify@_d3-selection@3.0.0", "dompurify"},
+	} {
+		if got, err := pnpmPackageID(c.dir, c.name); err == nil {
+			t.Errorf("pnpmPackageID(%q, %q) = %q, want an error for a directory without a version", c.dir, c.name, got)
 		}
 	}
 }
