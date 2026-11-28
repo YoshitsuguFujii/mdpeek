@@ -218,10 +218,13 @@ function requireFullVersion(version) {
 const PNPM_PACKAGE_PATH = /node_modules\/\.pnpm\/([^/"\s]+)\/node_modules\/((?:@[^/"\s]+\/)?[^/"\s]+)\//g;
 
 function pnpmPackagesIn(text) {
-  return [...text.matchAll(PNPM_PACKAGE_PATH)].map(([, dir, name]) => ({
-    name,
-    version: dir.slice(name.replace("/", "+").length + 1).split("_")[0],
-  }));
+  return [...text.matchAll(PNPM_PACKAGE_PATH)].map(([path, dir, name]) => {
+    const prefix = `${name.replace("/", "+")}@`;
+    if (!dir.startsWith(prefix)) {
+      throw new Error(`${path}: the pnpm directory ${dir} does not start with ${prefix}; update the extraction before trusting the package list`);
+    }
+    return { name, version: dir.slice(prefix.length).split("_")[0] };
+  });
 }
 
 // pnpm publishes a workspace:^ dependency as ^ and the version of the workspace package it was built with.
