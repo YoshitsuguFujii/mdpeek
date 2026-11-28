@@ -13,6 +13,7 @@ import {
   checkInlineScript,
   excludeAbsentPackages,
   licenseSection,
+  main,
   update,
   verifyIntegrity,
 } from "./update-mermaid.mjs";
@@ -116,12 +117,24 @@ test("audit findings name each vulnerable package with its severity and affected
       },
       parent: { name: "parent", severity: "high", via: ["js-yaml"] },
     },
+    metadata: { vulnerabilities: { high: 2, total: 2 } },
   };
 
   assert.deepEqual(auditFindings(report), [
     { name: "js-yaml", severity: "high", advisories: [{ title: "Denial of service", url: "https://github.com/advisories/GHSA-x", range: "<4.3.2" }] },
   ]);
-  assert.deepEqual(auditFindings({ vulnerabilities: {} }), []);
+  assert.deepEqual(auditFindings({ vulnerabilities: {}, metadata: { vulnerabilities: { total: 0 } } }), []);
+});
+
+// What npm 11 prints on stdout, with exit code 1, when it cannot reach the registry.
+const unreachableRegistryReport = {
+  message: "request to https://registry.npmjs.org/-/npm/v1/security/advisories/bulk failed",
+  error: { code: "ENOTFOUND", summary: "request to https://registry.npmjs.org/-/npm/v1/security/advisories/bulk failed", detail: "" },
+};
+
+test("an audit report that is not a vulnerability report is an error, not 0 vulnerabilities", () => {
+  assert.throws(() => auditFindings(unreachableRegistryReport), /npm audit.*registry\.npmjs\.org/);
+  assert.throws(() => auditFindings({ vulnerabilities: {} }), /npm audit/);
 });
 
 test("an update that fails a check leaves the assets directory unchanged", async () => {
@@ -142,7 +155,7 @@ test("an update that fails a check leaves the assets directory unchanged", async
 });
 
 // A registry that serves hand-made tarballs, so update runs every step without the network.
-async function fakeRegistry({ license = "MIT", vulnerabilities = {} } = {}) {
+async function fakeRegistry({ license = "MIT", vulnerabilities = {}, auditReport } = {}) {
   const root = await mkdtemp(join(tmpdir(), "mdpeek-registry-"));
   const tarballs = new Map();
   const publish = async (spec, files) => {
@@ -176,7 +189,8 @@ async function fakeRegistry({ license = "MIT", vulnerabilities = {} } = {}) {
       await writeFile(join(dir, "node_modules/dompurify/package.json"), JSON.stringify({ name: "dompurify", license }));
       await writeFile(join(dir, "node_modules/dompurify/LICENSE"), "DOMPurify license text");
     },
-    audit: async () => ({ vulnerabilities }),
+    lock: async () => {},
+    audit: async () => auditReport ?? { vulnerabilities, metadata: { vulnerabilities: { total: Object.keys(vulnerabilities).length } } },
   };
 }
 
@@ -199,6 +213,7 @@ for (const [name, options, message] of [
     { vulnerabilities: { dompurify: { name: "dompurify", severity: "moderate", via: [{ title: "XSS", url: "https://github.com/advisories/GHSA-y", range: "<3.4.17" }] } } },
     /vulnerabilities[\s\S]*dompurify \(moderate\)/,
   ],
+  ["an audit report from an unreachable registry", { auditReport: unreachableRegistryReport }, /npm audit.*registry\.npmjs\.org/],
 ]) {
   test(`an update that finds ${name} leaves the assets directory unchanged`, async () => {
     const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
@@ -207,5 +222,18 @@ for (const [name, options, message] of [
     await assert.rejects(update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(options) }), message);
     assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
     assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
+  });
+}
+
+for (const [name, options, code] of [
+  ["no vulnerabilities", {}, 0],
+  ["a known vulnerability", { vulnerabilities: { dompurify: { name: "dompurify", severity: "moderate", via: [{ title: "XSS", url: "https://github.com/advisories/GHSA-y", range: "<3.4.17" }] } } }, 1],
+  ["an audit report from an unreachable registry", { auditReport: unreachableRegistryReport }, 1],
+]) {
+  test(`the audit command exits with ${code} on ${name}`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "mermaid.bundled.txt"), "dompurify@3.4.17\n");
+
+    assert.equal(await main(["audit"], { assetsDir: assets, registry: await fakeRegistry(options) }), code);
   });
 }

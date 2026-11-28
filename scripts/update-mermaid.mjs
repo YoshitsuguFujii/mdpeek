@@ -89,6 +89,10 @@ export function checkInlineScript(label, text, { comment = false } = {}) {
 }
 
 export function auditFindings(report) {
+  // npm audit reports a failure, such as an unreachable registry, as {message, error} with the same exit code as findings.
+  if (report.error || !report.vulnerabilities || !report.metadata?.vulnerabilities) {
+    throw new Error(`npm audit did not report on vulnerabilities: ${report.error?.summary ?? report.message ?? "no vulnerabilities in its report"}`);
+  }
   return Object.values(report.vulnerabilities ?? {})
     .map((vulnerability) => ({
       name: vulnerability.name,
@@ -277,28 +281,30 @@ function compare(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-async function main([command, version]) {
-  const assetsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "assets");
-  if (command === "update" && version) {
-    await update(version, { assetsDir });
-    console.log(`assets/ now bundles @mermaid-js/tiny@${version}. Review the diff of mermaid.NOTICE.txt and the GitHub Advisory Database before committing.`);
-  } else if (command === "audit") {
-    const { packages, findings } = await audit(version, { assetsDir });
-    if (findings.length > 0) {
-      console.error(`npm audit found vulnerabilities in ${version ? `mermaid@${version}` : "the bundled packages"}:\n${formatFindings(findings)}`);
-      process.exitCode = 1;
-    } else {
-      console.log(`npm audit found 0 vulnerabilities in ${packages.length} packages.`);
+export async function main([command, version], { assetsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "assets"), registry = npmRegistry } = {}) {
+  try {
+    if (command === "update" && version) {
+      await update(version, { assetsDir, registry });
+      console.log(`assets/ now bundles @mermaid-js/tiny@${version}. Review the diff of mermaid.NOTICE.txt and the GitHub Advisory Database before committing.`);
+      return 0;
     }
-  } else {
+    if (command === "audit") {
+      const { packages, findings } = await audit(version, { assetsDir, registry });
+      if (findings.length > 0) {
+        console.error(`npm audit found vulnerabilities in ${version ? `mermaid@${version}` : "the bundled packages"}:\n${formatFindings(findings)}`);
+        return 1;
+      }
+      console.log(`npm audit found 0 vulnerabilities in ${packages.length} packages.`);
+      return 0;
+    }
     console.error("usage: node scripts/update-mermaid.mjs update <version> | audit [<version>]");
-    process.exitCode = 2;
+    return 2;
+  } catch (error) {
+    console.error(`update-mermaid: ${error.message}`);
+    return 1;
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).catch((error) => {
-    console.error(`update-mermaid: ${error.message}`);
-    process.exitCode = 1;
-  });
+  process.exitCode = await main(process.argv.slice(2));
 }
