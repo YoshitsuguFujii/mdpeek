@@ -346,6 +346,25 @@ test("an audit audits exactly the packages of the bundled list", async () => {
   assert.deepEqual(registry.audited.sort(), ["@mermaid-js/tiny@12.3.0", "dompurify@3.4.17", "mermaid@12.3.0"]);
 });
 
+for (const [name, list] of [
+  ["an empty bundled list", ""],
+  ["a bundled list of blank lines", "\n\n"],
+]) {
+  test(`an audit of ${name} is rejected, not 0 vulnerabilities`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "mermaid.bundled.txt"), list);
+
+    await assert.rejects(audit(undefined, { assetsDir: assets, registry: await fakeRegistry() }), /mermaid\.bundled\.txt.*no package/);
+  });
+
+  test(`the audit command exits with 1 on ${name}`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "mermaid.bundled.txt"), list);
+
+    assert.equal(await main(["audit"], { assetsDir: assets, registry: await fakeRegistry() }), 1);
+  });
+}
+
 test("an audit of a version audits exactly the packages an update to that version lists", async () => {
   const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
   await update("12.3.0", { assetsDir: assets, registry: await fakeRegistry(), today: "2026-11-28" });

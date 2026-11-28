@@ -196,6 +196,9 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
           const at = line.lastIndexOf("@");
           return { name: line.slice(0, at), version: line.slice(at + 1) };
         });
+      if (packages.length === 0) {
+        throw new Error("assets/mermaid.bundled.txt lists no package; the audit would cover nothing");
+      }
     }
     const dir = join(work, "packages");
     await writeManifest(packages, dir);
