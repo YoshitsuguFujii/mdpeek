@@ -21,6 +21,8 @@ import {
   writeAssets,
 } from "./update-mermaid.mjs";
 
+const mermaidManifest = { dependencies: { dompurify: "^3.4.17", "@mermaid-js/parser": "^2.0.1" } };
+
 const integrityOf = (data) => "sha512-" + createHash("sha512").update(data).digest("base64");
 
 test("a tarball matching the registry integrity is accepted", () => {
@@ -39,7 +41,6 @@ test("bundled packages are read from the pnpm paths of the source map, one per n
   const sourceMap = JSON.stringify({
     sources: [
       "../src/mermaid.ts",
-      "../../parser/dist/chunks/index.mjs",
       "../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs",
       "../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/other.mjs",
       "../../../node_modules/.pnpm/@braintree+sanitize-url@7.1.2/node_modules/@braintree/sanitize-url/dist/index.js",
@@ -50,7 +51,7 @@ test("bundled packages are read from the pnpm paths of the source map, one per n
     ],
   });
 
-  assert.deepEqual(bundledPackages(sourceMap), [
+  assert.deepEqual(bundledPackages(sourceMap, mermaidManifest), [
     { name: "@braintree/sanitize-url", version: "7.1.2" },
     { name: "d3-path", version: "1.0.9" },
     { name: "d3-path", version: "3.1.0" },
@@ -61,12 +62,55 @@ test("bundled packages are read from the pnpm paths of the source map, one per n
 });
 
 test("a source map that yields no bundled package, or a package path of another layout, stops the update", () => {
-  assert.throws(() => bundledPackages(JSON.stringify({ sources: ["../src/mermaid.ts"] })), /no bundled package/);
+  assert.throws(() => bundledPackages(JSON.stringify({ sources: ["../src/mermaid.ts"] }), mermaidManifest), /no bundled package/);
   assert.throws(
-    () => bundledPackages(JSON.stringify({ sources: ["../../../node_modules/dompurify/dist/purify.es.mjs"] })),
+    () => bundledPackages(JSON.stringify({ sources: ["../../../node_modules/dompurify/dist/purify.es.mjs"] }), mermaidManifest),
     /node_modules\/dompurify\/dist\/purify\.es\.mjs/,
   );
 });
+
+// The parser of the mermaid repository is built into its dist with esbuild, which leaves the path of each package it bundles.
+const parserChunk = [
+  "// ../../node_modules/.pnpm/langium@4.4.0/node_modules/langium/lib/index.js",
+  'var a = __commonJS({ "../../node_modules/.pnpm/vscode-jsonrpc@9.0.3/node_modules/vscode-jsonrpc/lib/common/is.js"(exports2) {} });',
+  "// src/parse.ts",
+].join("\n");
+
+test("the packages bundled in the parser of the mermaid repository are read from its content, with the parser at the version mermaid depends on", () => {
+  const sourceMap = JSON.stringify({
+    sources: ["../src/mermaid.ts", "../../parser/dist/chunks/mermaid-parser.core/chunk-1.mjs"],
+    sourcesContent: ["import x from './x';", parserChunk],
+  });
+
+  assert.deepEqual(bundledPackages(sourceMap, mermaidManifest), [
+    { name: "@mermaid-js/parser", version: "2.0.1" },
+    { name: "langium", version: "4.4.0" },
+    { name: "vscode-jsonrpc", version: "9.0.3" },
+  ]);
+});
+
+for (const source of ["../../other/dist/index.mjs", "webpack://LIB/src/index.ts", "../lib/index.js"]) {
+  test(`a source map with ${source}, which is neither mermaid's own source nor a known package of its repository, stops the update`, () => {
+    const sourceMap = JSON.stringify({ sources: ["../../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs", source], sourcesContent: ["", ""] });
+    assert.throws(() => bundledPackages(sourceMap, mermaidManifest), (error) => error.message.includes(source));
+  });
+}
+
+test("a source map without the content of the parser stops the update, since what the parser bundles is unknown", () => {
+  const sourceMap = JSON.stringify({ sources: ["../../parser/dist/mermaid-parser.core.mjs"] });
+  assert.throws(() => bundledPackages(sourceMap, mermaidManifest), /parser\/dist\/mermaid-parser\.core\.mjs.*content/);
+});
+
+for (const [name, dependencies] of [
+  ["no dependency on the parser", {}],
+  ["a dependency on the parser that is a range", { "@mermaid-js/parser": ">=2.0.1" }],
+  ["a dependency on the parser that is a workspace reference", { "@mermaid-js/parser": "workspace:^" }],
+]) {
+  test(`a mermaid package with ${name} stops the update, since the bundled parser version is unknown`, () => {
+    const sourceMap = JSON.stringify({ sources: ["../../parser/dist/mermaid-parser.core.mjs"], sourcesContent: [parserChunk] });
+    assert.throws(() => bundledPackages(sourceMap, { dependencies }), /@mermaid-js\/parser/);
+  });
+}
 
 test("a package is excluded only when its marker is confirmed absent from the bundle", () => {
   const packages = [

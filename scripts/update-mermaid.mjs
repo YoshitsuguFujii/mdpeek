@@ -19,6 +19,7 @@ const ALLOWED_LICENSES = new Set(["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", 
 const CHOSEN_LICENSES = new Map([["(MPL-2.0 OR Apache-2.0)", "Apache-2.0"]]);
 // The tiny bundle has no source map. Packages of the full bundle are excluded only when their marker is absent from it.
 const ABSENT_PACKAGE_MARKERS = new Map([["elkjs", "org.eclipse.elk"]]);
+const WORKSPACE_PACKAGES = [{ name: "@mermaid-js/parser", dist: "../../parser/dist/" }];
 const MIT_TEXT = "Permission is hereby granted, free of charge, to any person obtaining a copy";
 
 export function verifyIntegrity(spec, tarball, integrity) {
@@ -29,18 +30,31 @@ export function verifyIntegrity(spec, tarball, integrity) {
   }
 }
 
-export function bundledPackages(sourceMap) {
+// A package of the mermaid repository is bundled from its dist, so its own dependencies appear only in that content.
+export function bundledPackages(sourceMap, manifest) {
+  const { sources, sourcesContent = [] } = JSON.parse(sourceMap);
   const found = new Map();
-  for (const source of JSON.parse(sourceMap).sources) {
-    if (!source.includes("node_modules/")) continue;
-    const match = source.match(/node_modules\/\.pnpm\/([^/]+)\/node_modules\/((?:@[^/]+\/)?[^/]+)\//);
-    if (!match) {
-      throw new Error(`source map: ${source} is not a pnpm package path; update the extraction before trusting the package list`);
+  const add = (pkg) => found.set(`${pkg.name}@${pkg.version}`, pkg);
+  sources.forEach((source, i) => {
+    if (source.includes("node_modules/")) {
+      const [pkg] = pnpmPackagesIn(source);
+      if (!pkg) {
+        throw new Error(`source map: ${source} is not a pnpm package path; update the extraction before trusting the package list`);
+      }
+      add(pkg);
+      return;
     }
-    const name = match[2];
-    const version = match[1].slice(name.replace("/", "+").length + 1).split("_")[0];
-    found.set(`${name}@${version}`, { name, version });
-  }
+    if (source.startsWith("../src/")) return;
+    const workspace = WORKSPACE_PACKAGES.find(({ dist }) => source.startsWith(dist));
+    if (!workspace) {
+      throw new Error(`source map: ${source} is neither mermaid's own source nor a known package of its repository; update the extraction before trusting the package list`);
+    }
+    if (typeof sourcesContent[i] !== "string") {
+      throw new Error(`source map: ${source} has no content, so the packages bundled in ${workspace.name} are unknown`);
+    }
+    add({ name: workspace.name, version: dependencyVersion(manifest, workspace.name) });
+    pnpmPackagesIn(sourcesContent[i]).forEach(add);
+  });
   if (found.size === 0) {
     throw new Error("source map: no bundled package found; the license, audit and notice checks would cover nothing");
   }
@@ -121,8 +135,7 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
     const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);
     const full = await fetchPackage(registry, `mermaid@${version}`, work);
     const bundle = await readFile(join(tiny.dir, "dist/mermaid.tiny.js"), "utf8");
-    const sourceMap = await readFile(join(full.dir, "dist/mermaid.min.js.map"), "utf8");
-    const { kept, excluded } = excludeAbsentPackages(bundledPackages(sourceMap), bundle);
+    const { kept, excluded } = excludeAbsentPackages(await bundledPackagesOf(full.dir), bundle);
 
     const installed = await installPackages(registry, kept, join(work, "packages"));
     const notices = [await noticeOf(`@mermaid-js/tiny@${version}`, tiny.dir)];
@@ -165,7 +178,7 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
     if (version) {
       requireFullVersion(version);
       const full = await fetchPackage(registry, `mermaid@${version}`, work);
-      packages = bundledPackages(await readFile(join(full.dir, "dist/mermaid.min.js.map"), "utf8"));
+      packages = await bundledPackagesOf(full.dir);
     } else {
       packages = (await readFile(join(assetsDir, "mermaid.bundled.txt"), "utf8"))
         .split("\n")
@@ -188,6 +201,24 @@ function requireFullVersion(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(`${version} is not a full version such as 12.3.0`);
   }
+}
+
+const PNPM_PACKAGE_PATH = /node_modules\/\.pnpm\/([^/"\s]+)\/node_modules\/((?:@[^/"\s]+\/)?[^/"\s]+)\//g;
+
+function pnpmPackagesIn(text) {
+  return [...text.matchAll(PNPM_PACKAGE_PATH)].map(([, dir, name]) => ({
+    name,
+    version: dir.slice(name.replace("/", "+").length + 1).split("_")[0],
+  }));
+}
+
+// pnpm publishes a workspace:^ dependency as ^ and the version of the workspace package it was built with.
+function dependencyVersion(manifest, name) {
+  const match = (manifest.dependencies?.[name] ?? "").match(/^[\^~]?(\d+\.\d+\.\d+)$/);
+  if (!match) {
+    throw new Error(`mermaid depends on ${name} as "${manifest.dependencies?.[name] ?? ""}", not at a version, so the bundled ${name} is unknown`);
+  }
+  return match[1];
 }
 
 const npmRegistry = {
@@ -222,6 +253,11 @@ async function fetchPackage(registry, spec, work) {
   verifyIntegrity(spec, await readFile(tarball), integrity);
   await run("tar", ["-xzf", tarball, "-C", dir]);
   return { integrity, dir: join(dir, "package") };
+}
+
+async function bundledPackagesOf(mermaidDir) {
+  const sourceMap = await readFile(join(mermaidDir, "dist/mermaid.min.js.map"), "utf8");
+  return bundledPackages(sourceMap, JSON.parse(await readFile(join(mermaidDir, "package.json"), "utf8")));
 }
 
 // Different versions of one package are installed side by side under aliases.
