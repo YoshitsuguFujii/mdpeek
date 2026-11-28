@@ -1,76 +1,134 @@
 # mdpeek
 
-`mdpeek <file.md>` は Markdown を静的 HTML に変換し、Google Chrome の新しいタブで開く macOS 向け CLI です。実行のたびに別の HTML を保存するため、前のタブと表示内容を残したまま見比べられます。HTTP サーバーや常駐プロセスは使いません。
+[日本語はこちら](README_jp.md)
 
-Markdown の変換には [goldmark](https://github.com/yuin/goldmark) の GitHub Flavored Markdown 拡張を使います。日本語、表、タスクリスト、コードブロック、リンク、画像に対応します。
+`mdpeek <file.md>` is a CLI for macOS that converts Markdown to static HTML and opens it in a new Google Chrome tab. Each run saves a separate HTML file, so you can compare it with earlier tabs while they keep what they showed. It uses no HTTP server and no background process.
 
-## インストール
+Markdown is converted with the GitHub Flavored Markdown extension of [goldmark](https://github.com/yuin/goldmark). It supports Japanese text, tables, task lists, code blocks, links, and images.
 
-Go 1.23 以上と、`/Applications/Google Chrome.app` にインストールされた Chrome が必要です。別の macOS でも、リポジトリを clone せずに導入できます。
+## Installation
+
+You need Go 1.23 or later and Chrome installed at `/Applications/Google Chrome.app`. You can install it on another Mac without cloning the repository.
 
 ```sh
 go install github.com/YoshitsuguFujii/mdpeek@latest
 mdpeek ./notes/design.md
 ```
 
-`mdpeek: command not found` と表示されたら、Go のインストール先を `PATH` に追加してください。`GOBIN` を設定していない場合、通常は次の場所です。
+If you see `mdpeek: command not found`, add the Go install directory to `PATH`. If you have not set `GOBIN`, it is usually this directory:
 
 ```sh
 export PATH="$(go env GOPATH)/bin:$PATH"
 ```
 
-`GOBIN` を設定している場合は、そのディレクトリを `PATH` に追加します。`go env GOBIN` で確認できます。
+If you have set `GOBIN`, add that directory to `PATH`. You can check it with `go env GOBIN`.
 
-新しい公開版へ更新するときも、同じ `go install github.com/YoshitsuguFujii/mdpeek@latest` を実行します。タグより後の `main` を明示的に使いたい場合は `@main` を指定できます。バージョンを固定したい場合は、公開済みのタグまたはコミットを `@<version>` に指定してください。
+To update to a newer release, run the same `go install github.com/YoshitsuguFujii/mdpeek@latest`. To use `main` after the latest tag explicitly, specify `@main`. To pin a version, specify a published tag or commit as `@<version>`.
 
-ソースからインストール・ビルドする場合は、リポジトリのルートで実行します。
+To install or build from source, run these in the root of the repository:
 
 ```sh
 go install .
 go build -o mdpeek .
 ```
 
-## 使い方
+## Usage
 
 ```sh
 mdpeek README.md
 mdpeek ./docs/仕様.md
 mdpeek /absolute/path/to/notes.markdown
-mdpeek --title "レビュー資料" ./notes/design.md
+mdpeek --title "Review notes" ./notes/design.md
 ```
 
-引数には UTF-8 の `.md` または `.markdown` ファイルを1つ指定します。コマンドは生成した HTML のパスを表示して終了します。Markdownを編集して再実行すると、**毎回新しいタブ**と HTML が作られます。前のタブを再読み込みしても、当時の Markdown 本文が残ります。
+Pass one UTF-8 `.md` or `.markdown` file as the argument. The command prints the path of the generated HTML and exits. If you edit the Markdown and run it again, it makes a **new tab** and a new HTML file every time. Reloading an earlier tab still shows the Markdown as it was then.
 
-`--title` をファイルの前に指定すると、ブラウザのタブに表示する HTML のタイトルを変更できます。省略した場合はファイル名を使います。プレビュー上部には常に元のファイル名を表示します。
+Put `--title` before the file to change the HTML title that the browser tab shows. Without it, the file name is used. The top of the preview always shows the original file name.
 
-Chromeが未起動、またはウィンドウがない場合は、背景でChromeを開きます。起動済みなら新しいタブを追加します。初回は macOS が Chrome の操作許可を求める場合があります。
+If Chrome is not running or has no window, mdpeek opens Chrome in the background. If Chrome is running, it adds a new tab. The first time, macOS may ask you to allow control of Chrome.
 
-プレビューには元ファイル名とパスを表示します。相対リンクと画像は Markdown ファイルの場所を基準に解決し、ページ内リンクはプレビュー内で移動します。長いページを下へスクロールすると、右下に先頭へ戻る「↑」が現れます。
+The preview shows the original file name and path. Relative links and images are resolved from the location of the Markdown file, and links within the page move within the preview. When you scroll down a long page, a "↑" button to go back to the top appears at the bottom right.
 
-## 保存先と表示履歴
+## Where previews are saved
 
-生成した HTML は `~/.cache/mdpeek/preview-*.html` に残ります。保存先は `MDPEEK_OUTPUT_DIR` で変更できます。
+Generated HTML files stay in `~/.cache/mdpeek/preview-*.html`. You can change the location with `MDPEEK_OUTPUT_DIR`.
 
 ```sh
 MDPEEK_OUTPUT_DIR=/tmp/mdpeek-previews mdpeek ./notes/design.md
 ```
 
-過去の HTML は自動削除しません。不要なファイルは手動で整理してください。削除した HTML を開いているタブは、その後再読み込みすると表示できなくなります。画像は元ファイルを参照するため、元画像を変更・削除すると過去のタブでも表示が変わります。HTMLにはMarkdown本文が含まれるので、保存先の共有やバックアップにも注意してください。
+Earlier HTML files are not deleted automatically. Remove the files you no longer need by hand. A tab that shows a deleted HTML file cannot show it after a reload. Images refer to the original files, so changing or deleting an original image changes what earlier tabs show too. The HTML contains the Markdown text, so take care when you share or back up the output directory.
 
-CSSと、先頭へ戻るボタンに必要な短いスクリプトはHTML内に含めています。変換時に外部CDNを呼ばず、プレビュー用サーバーも起動しません。
+The CSS and the short script for the back-to-top button are included in the HTML. Conversion does not call any external CDN, and no preview server is started.
 
-## 安全性と制限
+## Mermaid diagrams
 
-- HTML は一時ファイルへ書き終えてから公開し、同時実行はロックで順序を決めます。入力エラー時に途中までのHTMLを公開しません。
-- Markdown中の生HTMLと危険なURLは goldmark の既定設定で無効です。ファイル名と元パスは HTML エスケープし、プレビューには Content Security Policy を設定します。
-- 入力ファイルと参照先のローカル画像・リンクは、そのPCに存在する必要があります。Markdown本文はスナップショットとして残りますが、画像そのものは複製しません。
-- Chromeのインストール先を `/Applications/Google Chrome.app` として扱います。Linux・Windows のブラウザ起動には対応していません。
-- Chromeを開けなかった場合も、エラーメッセージに保存済みHTMLのパスを示します。
+` ```mermaid ` code blocks are drawn as diagrams (SVG) in the preview. `~~~mermaid`, ` ```Mermaid `, and blocks inside lists and quotes are drawn too. The HTML of a document without mermaid blocks does not change.
 
-## 開発時の確認
+- When macOS is in dark mode, diagrams are drawn with dark colors (if you switch while a preview is open, open it again to apply it).
+- Wide diagrams are not shrunk; they scroll horizontally inside their block.
+- A block with a syntax error shows its original source and the reason for the failure in that block only. The other diagrams and the text are still shown.
+- Diagrams are drawn by the mermaid bundled in the HTML, with no network access. The CSP is not relaxed, and HTML or `%%{init}%%` settings written in a diagram source cannot run scripts.
+
+The bundled version is `@mermaid-js/tiny@12.3.0` (the small build of mermaid 12.3.0), kept unmodified as `assets/mermaid.min.js`. Its version, source, integrity value, and SHA-256 are recorded in `assets/MERMAID_VERSION`.
+
+### Unsupported diagrams and features
+
+The bundled small build does not support the following diagrams and features. A block that uses one of them shows an error in that block only.
+
+- Mind maps (`mindmap`)
+- Architecture diagrams (`architecture-beta`)
+- The ELK layout
+- Math rendering
+- Anything that must be fetched from outside, such as icon packs (the CSP forbids network access)
+
+### File size
+
+A preview of a document with mermaid blocks embeds mermaid and its license notices, so one HTML file is about 3MB (about 2.9MB for mermaid and less than 0.1MB for the notices). Preview HTML files are not deleted automatically, so each time you open a document with diagrams, about 3MB more stays in `~/.cache/mdpeek` (or `MDPEEK_OUTPUT_DIR`). The size of documents without diagrams does not change.
+
+### Licenses
+
+The license notices of mermaid and the packages bundled in it are here:
+
+- `assets/mermaid.LICENSE`: the license of mermaid itself (MIT)
+- `assets/mermaid.NOTICE.txt`: the name, version, and full license text of every bundled package. For DOMPurify, Apache-2.0 is chosen from `(MPL-2.0 OR Apache-2.0)`
+- `assets/mermaid.bundled.txt`: the list of bundled packages (`name@version`)
+
+`mermaid.NOTICE.txt` is also embedded in the binary, and a preview HTML with diagrams includes it as a comment at the start of the script. If you redistribute only a built binary to others, include the license notices in `assets/` with it.
+
+### Updating and checking for vulnerabilities (for maintainers)
+
+The scripts for updating and checking run on the maintainer's machine with Node and npm. You do not need Node to use mdpeek.
+
+To update the bundled mermaid, follow these steps:
+
+1. Run `node scripts/update-mermaid.mjs update <version>` (for example, `update 12.3.0`). If the integrity check of the downloaded files, the license allow list, or `npm audit` fails, it stops without changing `assets/`
+2. Check the published vulnerabilities of the new version in GitHub Advisory, and review the diff of `assets/mermaid.NOTICE.txt`
+3. Run `go test ./...` and the browser tests
+4. Commit `assets/`
+
+You can check the bundled version for vulnerabilities at any time with `node scripts/update-mermaid.mjs audit`. It runs `npm audit` on every bundled package, and if it finds a vulnerability, it shows the package and the fixed version and exits with a nonzero status. There is no CI, so run it by hand.
+
+## Security and limitations
+
+- The HTML is written to a temporary file before it is published, and a lock orders concurrent runs. On an input error, no partial HTML is published.
+- Raw HTML and dangerous URLs in Markdown are disabled by goldmark's defaults. The file name and the original path are HTML-escaped, and the preview sets a Content Security Policy.
+- The input file and the local images and links it refers to must exist on that machine. The Markdown text stays as a snapshot, but images themselves are not copied.
+- Chrome is assumed to be installed at `/Applications/Google Chrome.app`. Opening a browser on Linux or Windows is not supported.
+- If Chrome cannot be opened, the error message still shows the path of the saved HTML.
+
+## Development checks
 
 ```sh
 go test ./...
 go vet ./...
 go build -o mdpeek .
 ```
+
+The browser tests, which check mermaid diagrams in a real Chrome, are in a Go module separate from mdpeek itself (they need Go 1.25 or later) and run only when you ask for them:
+
+```sh
+cd browsertest && go test ./...
+```
+
+They use Chrome at `/Applications/Google Chrome.app`. If it is elsewhere, set `MDPEEK_TEST_CHROME` to the path of the executable. If Chrome is not found, the tests are skipped with the reason (shown by `go test -v`).
