@@ -62,7 +62,7 @@ const pageSource = `<!doctype html>
 var pageTemplate = template.Must(template.New("preview").Parse(pageSource))
 
 func render(path string, source []byte, title string) ([]byte, error) {
-	body, err := convertMarkdown(path, source)
+	doc, err := convertMarkdown(path, source)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func render(path string, source []byte, title string) ([]byte, error) {
 		Title:        title,
 		Filename:     filepath.Base(path),
 		Path:         path,
-		Body:         template.HTML(body), // goldmark omits raw HTML and unsafe links by default.
+		Body:         doc.Body,
 		CSS:          pageStyles(),
 		Scripts:      scripts,
 		ScriptHashes: scriptHashes(scripts),
