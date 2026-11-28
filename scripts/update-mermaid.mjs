@@ -102,7 +102,7 @@ export function auditFindings(report) {
   if (report.error || !report.vulnerabilities || !report.metadata?.vulnerabilities) {
     throw new Error(`npm audit did not report on vulnerabilities: ${report.error?.summary ?? report.message ?? "no vulnerabilities in its report"}`);
   }
-  return Object.values(report.vulnerabilities ?? {})
+  return Object.values(report.vulnerabilities)
     .map((vulnerability) => ({
       name: vulnerability.name,
       severity: vulnerability.severity,
@@ -275,7 +275,7 @@ function noticeText(notices) {
   return [header, ...sections].join("\n\n" + "-".repeat(72) + "\n\n") + "\n";
 }
 
-// MERMAID_VERSION is replaced last, so a replacement that fails part way never records a bundle that is not in place.
+// MERMAID_VERSION is replaced last, so a replacement that fails part way keeps the old record, and the Go tests catch a bundle it does not match.
 export async function writeAssets(assetsDir, files) {
   const names = Object.keys(files).sort((a, b) => (a === "MERMAID_VERSION") - (b === "MERMAID_VERSION"));
   const temporary = (name) => join(assetsDir, `.${name}.tmp`);
