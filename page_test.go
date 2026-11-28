@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	documentWithMermaid      = "# 図\n\n```mermaid\ngraph TD\n  A-->B\n```\n"
-	documentNamingMermaid    = "# 図\n\n`mermaid` の図は\n\n```mermaidx\ngraph TD\n```\n"
-	documentWithoutTheTopics = "# 図\n\n本文\n"
+	documentWithMermaid          = "# 図\n\n```mermaid\ngraph TD\n  A-->B\n```\n"
+	documentNamingMermaid        = "# 図\n\n`mermaid` の図は\n\n```mermaidx\ngraph TD\n```\n"
+	documentNotMentioningMermaid = "# 図\n\n本文\n"
 )
 
 var (
@@ -70,7 +70,7 @@ func TestEveryInlineScriptIsAllowedByExactlyOneCSPHashAndNothingElseIs(t *testin
 
 func TestPageWithMermaidRunsTheLibraryThenTheInitializerThenTheBackToTopScript(t *testing.T) {
 	scripts := inlineScripts(t, renderPage(t, documentWithMermaid, "diagram.md"))
-	backToTop := inlineScripts(t, renderPage(t, documentWithoutTheTopics, "diagram.md"))
+	backToTop := inlineScripts(t, renderPage(t, documentNotMentioningMermaid, "diagram.md"))
 
 	if len(scripts) != 3 {
 		t.Fatalf("page has %d scripts, want 3", len(scripts))
@@ -101,7 +101,7 @@ func TestBundledMermaidCarriesTheNoticeOfEveryBundledPackage(t *testing.T) {
 
 func TestPageWithoutAMermaidBlockCarriesNoMermaidScriptStyleOrNotice(t *testing.T) {
 	page := renderPage(t, documentNamingMermaid, "diagram.md")
-	plain := renderPage(t, documentWithoutTheTopics, "diagram.md")
+	plain := renderPage(t, documentNotMentioningMermaid, "diagram.md")
 
 	if scripts := inlineScripts(t, page); len(scripts) != 1 {
 		t.Errorf("page has %d scripts, want only the back-to-top script", len(scripts))
@@ -116,7 +116,7 @@ func TestPageWithoutAMermaidBlockCarriesNoMermaidScriptStyleOrNotice(t *testing.
 
 func TestPageWithMermaidAddsItsStyleAfterTheCommonStyle(t *testing.T) {
 	style := styleElement.FindStringSubmatch(renderPage(t, documentWithMermaid, "diagram.md"))[1]
-	common := styleElement.FindStringSubmatch(renderPage(t, documentWithoutTheTopics, "diagram.md"))[1]
+	common := styleElement.FindStringSubmatch(renderPage(t, documentNotMentioningMermaid, "diagram.md"))[1]
 
 	if !strings.HasPrefix(style, common) || len(style) == len(common) {
 		t.Errorf("style of a page with mermaid does not extend the common style:\n%s", style)
@@ -125,7 +125,7 @@ func TestPageWithMermaidAddsItsStyleAfterTheCommonStyle(t *testing.T) {
 
 func TestTitleAndBackToTopButtonDoNotDependOnMermaid(t *testing.T) {
 	with := renderPage(t, documentWithMermaid, "レビュー資料")
-	without := renderPage(t, documentWithoutTheTopics, "レビュー資料")
+	without := renderPage(t, documentNotMentioningMermaid, "レビュー資料")
 
 	if got := titleElement.FindString(with); got != "<title>レビュー資料</title>" || got != titleElement.FindString(without) {
 		t.Errorf("title with mermaid = %q, without = %q", got, titleElement.FindString(without))
