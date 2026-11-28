@@ -16,6 +16,7 @@ func TestRenderedPageIsByteIdenticalToTheRecordedPreview(t *testing.T) {
 	}{
 		{"sample.md titled sample.md", "sample.md", "sample.md", "sample.html"},
 		{"sample.md titled レビュー資料", "sample.md", "レビュー資料", "sample-custom-title.html"},
+		{"fences-and-links.md titled fences-and-links.md", "fences-and-links.md", "fences-and-links.md", "fences-and-links.html"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
