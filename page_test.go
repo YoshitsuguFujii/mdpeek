@@ -23,6 +23,8 @@ var (
 	styleElement  = regexp.MustCompile(`(?s)<style>(.*?)</style>`)
 	titleElement  = regexp.MustCompile(`<title>.*?</title>`)
 	backToTopLink = regexp.MustCompile(`<a class="back-to-top"[^>]*>.*?</a>`)
+	idAttribute   = regexp.MustCompile(` id="([^"]*)"`)
+	diagramID     = regexp.MustCompile(`mermaid\.render\("([^"]*)" \+ n\+\+`)
 )
 
 func renderPage(t *testing.T, source, title string) string {
@@ -130,5 +132,20 @@ func TestTitleAndBackToTopButtonDoNotDependOnMermaid(t *testing.T) {
 	}
 	if got, want := backToTopLink.FindString(with), backToTopLink.FindString(without); got == "" || got != want {
 		t.Errorf("back-to-top button with mermaid = %q, without = %q", got, want)
+	}
+}
+
+// Before drawing, mermaid removes the elements whose id is the diagram id, "d" + it or "i" + it.
+func TestNoHeadingIDCanBeRemovedAsADiagramID(t *testing.T) {
+	page := renderPage(t, "# Mermaid 0\n\n## dmermaid 0\n\n## imermaid 0\n\n```mermaid\ngraph TD\n```\n", "diagram.md")
+	prefix := diagramID.FindStringSubmatch(mermaidInitScript)
+	if prefix == nil {
+		t.Fatal("initializer does not call mermaid.render with an id prefix")
+	}
+
+	for _, id := range idAttribute.FindAllStringSubmatch(page, -1) {
+		if strings.Contains(id[1], prefix[1]) {
+			t.Errorf("heading id %q can be removed as a diagram id with the prefix %q", id[1], prefix[1])
+		}
 	}
 }

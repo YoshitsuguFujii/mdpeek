@@ -12,6 +12,7 @@ var (
 var mermaidLibrary = "/*!\n" + mermaidNotice + "*/\n" + mermaidBundle
 
 // Diagram sources and mermaid's messages are set with textContent; only SVG that mermaid produced under strict is set as HTML.
+// mermaid removes the elements with the diagram id; its uppercase letter keeps it apart from goldmark's lowercase heading ids.
 const mermaidInitScript = `(async () => {
   const blocks = [...document.querySelectorAll(".mermaid-block")];
   const finish = () => { document.documentElement.dataset.mermaidDone = "1"; };
@@ -35,7 +36,7 @@ const mermaidInitScript = `(async () => {
   for (const block of blocks) {
     const source = block.querySelector(".mermaid-source").textContent;
     try {
-      const { svg } = await mermaid.render("mermaid-" + n++, source);
+      const { svg } = await mermaid.render("mdpeekMermaid-" + n++, source);
       const diagram = document.createElement("div");
       diagram.className = "mermaid-diagram";
       diagram.innerHTML = svg;
