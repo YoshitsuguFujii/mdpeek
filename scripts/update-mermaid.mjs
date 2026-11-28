@@ -189,16 +189,7 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
       requireFullVersion(version);
       ({ packages } = await bundledListOf(registry, version, work));
     } else {
-      packages = (await readFile(join(assetsDir, "mermaid.bundled.txt"), "utf8"))
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => {
-          const at = line.lastIndexOf("@");
-          return { name: line.slice(0, at), version: line.slice(at + 1) };
-        });
-      if (packages.length === 0) {
-        throw new Error("assets/mermaid.bundled.txt lists no package; the audit would cover nothing");
-      }
+      packages = listedPackages(await readFile(join(assetsDir, "mermaid.bundled.txt"), "utf8"));
     }
     const dir = join(work, "packages");
     await writeManifest(packages, dir);
@@ -207,6 +198,20 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+}
+
+function listedPackages(list) {
+  const packages = list
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const at = line.lastIndexOf("@");
+      return { name: line.slice(0, at), version: line.slice(at + 1) };
+    });
+  if (packages.length === 0) {
+    throw new Error("assets/mermaid.bundled.txt lists no package; the audit would cover nothing");
+  }
+  return packages;
 }
 
 function requireFullVersion(version) {
