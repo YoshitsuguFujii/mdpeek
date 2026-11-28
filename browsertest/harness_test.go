@@ -228,9 +228,9 @@ func (p *preview) poll(expression string) error {
 	return err
 }
 
-func evaluate[T any](p *preview, expression string) T {
+func evaluate[T any](p *preview, expression string, options ...chromedp.EvaluateOption) T {
 	p.t.Helper()
-	value, err := chromedp.Run(p.ctx, chromedp.Evaluate[T](expression))
+	value, err := chromedp.Run(p.ctx, chromedp.Evaluate[T](expression, options...))
 	if err != nil {
 		p.t.Fatalf("evaluate %s: %v", expression, err)
 	}
