@@ -111,6 +111,9 @@ export function auditFindings(report) {
 }
 
 export async function update(version, { assetsDir, registry = npmRegistry, today = new Date().toISOString().slice(0, 10) }) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`${version} is not a full version such as 12.3.0`);
+  }
   const work = await mkdtemp(join(tmpdir(), "mdpeek-mermaid-"));
   try {
     const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);

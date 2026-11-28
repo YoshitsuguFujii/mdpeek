@@ -162,6 +162,16 @@ test("an update that fails a check leaves the assets directory unchanged", async
   assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
 });
 
+for (const version of ["12", "12.3", "latest", "12.3.0 --registry=x", "^12.3.0"]) {
+  test(`an update to "${version}", which is not a full version, leaves the assets directory unchanged`, async () => {
+    const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+    await writeFile(join(assets, "MERMAID_VERSION"), "version: 1.0.0\n");
+
+    await assert.rejects(update(version, { assetsDir: assets, registry: await fakeRegistry() }), /full version/);
+    assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
+  });
+}
+
 // A registry that serves hand-made tarballs, so update runs every step without the network.
 async function fakeRegistry({ license = "MIT", vulnerabilities = {}, auditReport } = {}) {
   const root = await mkdtemp(join(tmpdir(), "mdpeek-registry-"));
