@@ -56,3 +56,20 @@ func TestEmbeddedMermaidLibraryCannotEndTheInlineScriptEarly(t *testing.T) {
 		t.Errorf("the license comment ends at %d, before the end of assets/mermaid.NOTICE.txt at %d", end, want)
 	}
 }
+
+func TestBundledPackageListNamesEveryPackagePathLeftInTheBundle(t *testing.T) {
+	listed := map[string]bool{}
+	for _, line := range strings.Split(readAsset(t, "mermaid.bundled.txt"), "\n") {
+		listed[line] = true
+	}
+	missing := map[string]bool{}
+	path := regexp.MustCompile(`node_modules/\.pnpm/([^/"\s]+)/node_modules/((?:@[^/"\s]+/)?[^/"\s]+)/`)
+	for _, match := range path.FindAllStringSubmatch(readAsset(t, "mermaid.min.js"), -1) {
+		dir, name := match[1], match[2]
+		version, _, _ := strings.Cut(dir[len(strings.ReplaceAll(name, "/", "+"))+1:], "_")
+		if id := name + "@" + version; !listed[id] && !missing[id] {
+			missing[id] = true
+			t.Errorf("assets/mermaid.min.js contains the path of %s, which assets/mermaid.bundled.txt lacks", id)
+		}
+	}
+}

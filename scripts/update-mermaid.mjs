@@ -96,6 +96,15 @@ export function licenseSection(readme) {
   return lines.slice(start, end < 0 ? undefined : end).join("\n").trim();
 }
 
+// Catches a package the list misses only when the bundle keeps its path, so it does not replace reading the source map.
+function checkPackagePathsListed(bundle, packages) {
+  const listed = new Set(packages.map((pkg) => `${pkg.name}@${pkg.version}`));
+  const missing = [...new Set(pnpmPackagesIn(bundle).map((pkg) => `${pkg.name}@${pkg.version}`))].filter((id) => !listed.has(id));
+  if (missing.length > 0) {
+    throw new Error(`the bundle contains the path of ${missing.join(", ")}, which the package list lacks`);
+  }
+}
+
 // Checks the script exactly as mermaid.go embeds it, so a sequence split between the notice and the bundle is caught too.
 export function checkEmbeddedLibrary(notice, bundle) {
   const comment = "/*!\n" + notice + "*/";
@@ -136,6 +145,7 @@ export async function update(version, { assetsDir, registry = npmRegistry, today
     const full = await fetchPackage(registry, `mermaid@${version}`, work);
     const bundle = await readFile(join(tiny.dir, "dist/mermaid.tiny.js"), "utf8");
     const { kept, excluded } = excludeAbsentPackages(await bundledPackagesOf(full.dir), bundle);
+    checkPackagePathsListed(bundle, kept);
 
     const installed = await installPackages(registry, kept, join(work, "packages"));
     const notices = [await noticeOf(`@mermaid-js/tiny@${version}`, tiny.dir)];
