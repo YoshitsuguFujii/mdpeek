@@ -62,3 +62,25 @@ func TestDiagramsRenderOfflineWithoutCSPViolationsOrRequestsOfThePage(t *testing
 		t.Errorf("requests of the page: %q", requests)
 	}
 }
+
+func TestDiagramsUseTheDarkThemeOnlyWhenTheSystemIsDark(t *testing.T) {
+	for _, c := range []struct {
+		scheme colorScheme
+		theme  string
+		fill   string
+	}{
+		{light, "default", "rgb(236, 236, 255)"},
+		{dark, "dark", "rgb(31, 32, 32)"},
+	} {
+		t.Run(string(c.scheme), func(t *testing.T) {
+			p := openPreview(t, generatePreview(t, "diagrams.md"), c.scheme)
+			p.waitForDiagrams()
+			if theme := evaluate[string](p, `document.documentElement.dataset.mermaidTheme`); theme != c.theme {
+				t.Errorf("theme %q, want %q", theme, c.theme)
+			}
+			if fill := evaluate[string](p, `getComputedStyle(document.querySelector(".mermaid-diagram .node rect")).fill`); fill != c.fill {
+				t.Errorf("node fill %q, want %q", fill, c.fill)
+			}
+		})
+	}
+}
