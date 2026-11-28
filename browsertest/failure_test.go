@@ -1,0 +1,86 @@
+package browsertest
+
+import (
+	"strings"
+	"testing"
+)
+
+// assertFailed checks that a block shows why it failed, keeps its source readable, and shows no diagram.
+func assertFailed(t *testing.T, index int, b block, source string) {
+	t.Helper()
+	if b.State != "error" {
+		t.Errorf("block %d: state %q, want error", index, b.State)
+	}
+	if strings.TrimSpace(b.Error) == "" {
+		t.Errorf("block %d: no reason is shown", index)
+	}
+	if strings.TrimSpace(b.Source) != source {
+		t.Errorf("block %d: source %q, want %q", index, b.Source, source)
+	}
+	if b.HasDiagram || b.ErrorIcon {
+		t.Errorf("block %d: shows a diagram (%v) or mermaid's error diagram (%v)", index, b.HasDiagram, b.ErrorIcon)
+	}
+}
+
+func assertTextShown(t *testing.T, p *preview, text string) {
+	t.Helper()
+	if shown := evaluate[string](p, `document.querySelector("main").innerText`); !strings.Contains(shown, text) {
+		t.Errorf("the page does not show %q", text)
+	}
+}
+
+func TestABrokenDiagramFailsAloneAndTheDiagramsAroundItRender(t *testing.T) {
+	p := openPreview(t, generatePreview(t, "failures.md"), light)
+	p.waitForDiagrams()
+	blocks := p.blocks()
+	if len(blocks) != 4 {
+		t.Fatalf("got %d blocks, want 4", len(blocks))
+	}
+	assertRendered(t, []block{blocks[0], blocks[2]}, [][]string{{"Before the broken one"}, {"After the broken one"}})
+	assertFailed(t, 1, blocks[1], "flowchart TD\n  Broken -->")
+	if stray := p.strayBodyElements(); len(stray) != 0 {
+		t.Errorf("elements left in <body>: %q", stray)
+	}
+}
+
+func TestAnEmptyDiagramFailsWithoutBreakingThePage(t *testing.T) {
+	p := openPreview(t, generatePreview(t, "failures.md"), light)
+	p.waitForDiagrams()
+	blocks := p.blocks()
+	if len(blocks) != 4 {
+		t.Fatalf("got %d blocks, want 4", len(blocks))
+	}
+	assertFailed(t, 3, blocks[3], "")
+	assertTextShown(t, p, "The text after the diagrams.")
+}
+
+func TestEveryDiagramFailsAndTheTextStaysWhenMermaidCannotBeLoaded(t *testing.T) {
+	p := openPreview(t, withoutMermaidLibrary(t, generatePreview(t, "diagrams.md")), light)
+	p.waitForDiagrams()
+	blocks := p.blocks()
+	if len(blocks) != 5 {
+		t.Fatalf("got %d blocks, want 5", len(blocks))
+	}
+	for i, b := range blocks {
+		if b.State != "error" || strings.TrimSpace(b.Error) == "" || b.HasDiagram {
+			t.Errorf("block %d: state %q, reason %q, diagram %v; want an error with a reason and no diagram", i, b.State, b.Error, b.HasDiagram)
+		}
+	}
+	assertTextShown(t, p, "Diagrams")
+}
+
+func TestOnlyTheDiagramTypesThatTheBundledMermaidLacksFail(t *testing.T) {
+	p := openPreview(t, generatePreview(t, "unsupported.md"), light)
+	p.waitForDiagrams()
+	blocks := p.blocks()
+	if len(blocks) != 4 {
+		t.Fatalf("got %d blocks, want 4", len(blocks))
+	}
+	assertRendered(t, []block{blocks[0], blocks[3]}, [][]string{{"Before the unsupported ones"}, {"After the unsupported ones"}})
+	assertFailed(t, 1, blocks[1], "mindmap\n  root((Plans))\n    Idea")
+	assertFailed(t, 2, blocks[2], "architecture-beta\n  service api(server)[API]")
+	assertTextShown(t, p, "The text after the diagrams.")
+	if stray := p.strayBodyElements(); len(stray) != 0 {
+		t.Errorf("elements left in <body>: %q", stray)
+	}
+}
