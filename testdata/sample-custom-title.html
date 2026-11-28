@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline'; script-src 'sha256-r3sO/luqmId9xcAW2N7nCmWgt2z5&#43;1/ya0p6GKqkBdY='">
+<title>レビュー資料</title>
+<style>
+:root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif; }
+body { max-width: 860px; margin: 0 auto; padding: 32px 24px 96px; line-height: 1.75; overflow-wrap: anywhere; }
+header { border-bottom: 1px solid #8886; padding-bottom: 18px; margin-bottom: 38px; }
+header strong { display: block; font-size: 1.25rem; }
+header small { display: block; color: #777; font-size: .78rem; overflow-wrap: anywhere; }
+h1, h2, h3 { line-height: 1.35; margin-top: 1.7em; }
+h1 { margin-top: 0; }
+a { color: #2876bd; }
+img { max-width: 100%; height: auto; }
+pre { overflow-x: auto; padding: 16px; border-radius: 8px; background: #8882; line-height: 1.5; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+:not(pre) > code { background: #8882; padding: .1em .3em; border-radius: 3px; }
+table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+th, td { border: 1px solid #8888; padding: .45em .7em; }
+th { background: #8882; }
+blockquote { border-left: 3px solid #8888; padding-left: 1em; margin-left: 0; color: #777; }
+ul:has(input[type=checkbox]) { list-style: none; padding-left: 1.5em; }
+input[type=checkbox] { margin-left: -1.4em; margin-right: .45em; }
+.back-to-top { position: fixed; right: 24px; bottom: 24px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #2876bd; color: white; box-shadow: 0 3px 12px #0003; text-decoration: none; font-size: 1.3rem; }
+.back-to-top:hover, .back-to-top:focus-visible { background: #185a97; color: white; }
+.back-to-top[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { a { color: #79b8ef; } header small, blockquote { color: #aaa; } }
+</style>
+</head>
+<body id="mdpeek-top">
+<header><strong>sample.md</strong><small>/home/user/notes/sample.md</small></header>
+<main><h1 id="heading">設計メモ</h1>
+<p>本文の段落です。<a href="file:///home/user/notes/other.md">同じフォルダの資料</a>と<a href="#%E8%A1%A8">見出しへのリンク</a>を含みます。</p>
+<h2 id="heading-1">表</h2>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th style="text-align:right">値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>件数</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>名前</td>
+<td style="text-align:right"><code>mdpeek</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="heading-2">タスク</h2>
+<ul>
+<li><input checked="" disabled="" type="checkbox"> 完了したタスク</li>
+<li><input disabled="" type="checkbox"> 未完了のタスク</li>
+</ul>
+<h2 id="heading-3">コード</h2>
+<pre><code class="language-go">fmt.Println(&quot;&lt;hello &amp; world&gt;&quot;)
+</code></pre>
+<p><img src="file:///home/user/notes/images/diagram.png" alt="構成図"></p>
+</main>
+<a class="back-to-top" href="#mdpeek-top" hidden aria-label="先頭へ戻る">↑</a>
+<script>const backToTop = document.querySelector(".back-to-top");
+function updateBackToTop() {
+  backToTop.hidden = document.documentElement.scrollHeight <= window.innerHeight || window.scrollY < 120;
+}
+window.addEventListener("scroll", updateBackToTop, { passive: true });
+window.addEventListener("resize", updateBackToTop);
+updateBackToTop();</script>
+</body>
+</html>
