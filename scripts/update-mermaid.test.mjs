@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
+  audit,
   auditFindings,
   bundledPackages,
   chooseLicense,
@@ -195,6 +196,10 @@ for (const version of ["12", "12.3", "latest", "12.3.0 --registry=x", "^12.3.0"]
     assert.deepEqual(await readdir(assets), ["MERMAID_VERSION"]);
   });
 }
+
+test("an audit of a version that is not a full version is rejected", async () => {
+  await assert.rejects(audit("latest", { assetsDir: tmpdir(), registry: await fakeRegistry() }), /full version/);
+});
 
 // A registry that serves hand-made tarballs, so update runs every step without the network.
 async function fakeRegistry({ license = "MIT", vulnerabilities = {}, auditReport } = {}) {

@@ -114,9 +114,7 @@ export function auditFindings(report) {
 }
 
 export async function update(version, { assetsDir, registry = npmRegistry, today = new Date().toISOString().slice(0, 10) }) {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(`${version} is not a full version such as 12.3.0`);
-  }
+  requireFullVersion(version);
   const work = await mkdtemp(join(tmpdir(), "mdpeek-mermaid-"));
   try {
     const tiny = await fetchPackage(registry, `@mermaid-js/tiny@${version}`, work);
@@ -164,6 +162,7 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
   try {
     let packages;
     if (version) {
+      requireFullVersion(version);
       const full = await fetchPackage(registry, `mermaid@${version}`, work);
       packages = bundledPackages(await readFile(join(full.dir, "dist/mermaid.min.js.map"), "utf8"));
     } else {
@@ -181,6 +180,12 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
     return { packages, findings: auditFindings(await registry.audit(dir)) };
   } finally {
     await rm(work, { recursive: true, force: true });
+  }
+}
+
+function requireFullVersion(version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`${version} is not a full version such as 12.3.0`);
   }
 }
 
