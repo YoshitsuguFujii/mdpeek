@@ -119,6 +119,10 @@ export function checkEmbeddedLibrary(notice, bundle) {
   if (library.indexOf("*/") !== comment.length - 2) {
     throw new Error("mermaid library: the notice contains */, which would end the license comment");
   }
+  // The CSP hash is taken over these bytes, but the browser turns CR into LF and NUL into U+FFFD before it hashes the script.
+  if (/[\r\0]/.test(library)) {
+    throw new Error("mermaid library: contains a carriage return or NUL, which the browser would change, so the CSP hash would not match");
+  }
 }
 
 export function auditFindings(report) {
@@ -307,7 +311,7 @@ async function noticeOf(id, dir) {
   }
   const declared = typeof manifest.license === "object" ? manifest.license.type : (manifest.license ?? "");
   const license = chooseLicense(id, declared, text);
-  return { id, license: license === declared || !declared ? license : `${license}, chosen from ${declared}`, origin, text: text.trim() };
+  return { id, license: license === declared || !declared ? license : `${license}, chosen from ${declared}`, origin, text: text.replace(/\r\n?/g, "\n").trim() };
 }
 
 function noticeText(notices) {

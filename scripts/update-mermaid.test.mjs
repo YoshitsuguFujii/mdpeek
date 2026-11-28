@@ -160,6 +160,9 @@ for (const [name, notice, bundle] of [
   ["<!-- followed by <script in the bundle", "notice", 'a="<!--";b="<script>"'],
   ["<!-- in the notice followed by <script in the bundle", "see <!--", 'b="<script>"'],
   ["*/ in the notice", "see /* and */ here", "a=1"],
+  ["a carriage return in the notice", "line 1\r\nline 2", "a=1"],
+  ["a carriage return in the bundle", "notice", "a=1;\rb=2"],
+  ["a NUL in the bundle", "notice", "a=1;\0"],
 ]) {
   test(`a library with ${name} is rejected`, () => {
     assert.throws(() => checkEmbeddedLibrary(notice, bundle), /mermaid library/);
@@ -247,7 +250,7 @@ test("an audit of a version that is not a full version is rejected", async () =>
 });
 
 // A registry that serves hand-made tarballs, so update runs every step without the network.
-async function fakeRegistry({ license = "MIT", vulnerabilities = {}, auditReport, bundle = 'var DOMPurify="dompurify";' } = {}) {
+async function fakeRegistry({ license = "MIT", licenseText = "DOMPurify license text", vulnerabilities = {}, auditReport, bundle = 'var DOMPurify="dompurify";' } = {}) {
   const root = await mkdtemp(join(tmpdir(), "mdpeek-registry-"));
   const tarballs = new Map();
   const publish = async (spec, files) => {
@@ -279,7 +282,7 @@ async function fakeRegistry({ license = "MIT", vulnerabilities = {}, auditReport
     install: async (dir) => {
       await mkdir(join(dir, "node_modules/dompurify"), { recursive: true });
       await writeFile(join(dir, "node_modules/dompurify/package.json"), JSON.stringify({ name: "dompurify", license }));
-      await writeFile(join(dir, "node_modules/dompurify/LICENSE"), "DOMPurify license text");
+      await writeFile(join(dir, "node_modules/dompurify/LICENSE"), licenseText);
     },
     lock: async () => {},
     audit: async () => auditReport ?? { vulnerabilities, metadata: { vulnerabilities: { total: Object.keys(vulnerabilities).length } } },
@@ -298,6 +301,17 @@ test("an update that passes every check writes the bundle, its records and its n
   assert.equal(await readFile(join(assets, "mermaid.bundled.txt"), "utf8"), "dompurify@3.4.17\n");
   assert.match(await readFile(join(assets, "mermaid.NOTICE.txt"), "utf8"), /dompurify@3\.4\.17 \(MIT; from LICENSE\)\n\nDOMPurify license text/);
   assert.match(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), /^version: 12\.3\.0$/m);
+});
+
+test("a license text with CRLF or CR line endings is written to the notice with LF line endings", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  const bundle = 'var DOMPurify=$r({"../../node_modules/.pnpm/dompurify@3.4.17/node_modules/dompurify/dist/purify.es.mjs"(e){}});';
+
+  await update("12.3.0", { assetsDir: assets, registry: await fakeRegistry({ bundle, licenseText: "line 1\r\nline 2\rline 3\n" }), today: "2026-11-28" });
+
+  const notice = await readFile(join(assets, "mermaid.NOTICE.txt"), "utf8");
+  assert.doesNotMatch(notice, /\r/);
+  assert.match(notice, /\(MIT; from LICENSE\)\n\nline 1\nline 2\nline 3\n/);
 });
 
 for (const [name, options, message] of [
