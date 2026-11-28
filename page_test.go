@@ -78,7 +78,7 @@ func TestPageWithMermaidRunsTheLibraryThenTheInitializerThenTheBackToTopScript(t
 	if !strings.HasPrefix(scripts[0], "/*!") || !strings.HasSuffix(scripts[0], readAsset(t, "mermaid.min.js")) {
 		t.Error("first script is not the bundled mermaid with its license comment")
 	}
-	if scripts[1] == scripts[0] || scripts[1] == backToTop[0] {
+	if scripts[1] != mermaidInitScript {
 		t.Error("second script is not the initializer")
 	}
 	if scripts[2] != backToTop[0] {
