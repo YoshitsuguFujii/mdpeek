@@ -57,6 +57,14 @@ test("bundled packages are read from the pnpm paths of the source map, one per n
   ]);
 });
 
+test("a source map that yields no bundled package, or a package path of another layout, stops the update", () => {
+  assert.throws(() => bundledPackages(JSON.stringify({ sources: ["../src/mermaid.ts"] })), /no bundled package/);
+  assert.throws(
+    () => bundledPackages(JSON.stringify({ sources: ["../../../node_modules/dompurify/dist/purify.es.mjs"] })),
+    /node_modules\/dompurify\/dist\/purify\.es\.mjs/,
+  );
+});
+
 test("a package is excluded only when its marker is confirmed absent from the bundle", () => {
   const packages = [
     { name: "dompurify", version: "3.4.17" },

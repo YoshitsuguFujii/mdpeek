@@ -31,11 +31,17 @@ export function verifyIntegrity(spec, tarball, integrity) {
 export function bundledPackages(sourceMap) {
   const found = new Map();
   for (const source of JSON.parse(sourceMap).sources) {
+    if (!source.includes("node_modules/")) continue;
     const match = source.match(/node_modules\/\.pnpm\/([^/]+)\/node_modules\/((?:@[^/]+\/)?[^/]+)\//);
-    if (!match) continue;
+    if (!match) {
+      throw new Error(`source map: ${source} is not a pnpm package path; update the extraction before trusting the package list`);
+    }
     const name = match[2];
     const version = match[1].slice(name.replace("/", "+").length + 1).split("_")[0];
     found.set(`${name}@${version}`, { name, version });
+  }
+  if (found.size === 0) {
+    throw new Error("source map: no bundled package found; the license, audit and notice checks would cover nothing");
   }
   return [...found.values()].sort((a, b) => compare(a.name, b.name) || compare(a.version, b.version));
 }
