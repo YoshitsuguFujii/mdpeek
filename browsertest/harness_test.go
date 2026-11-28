@@ -77,7 +77,6 @@ func runTests(m *testing.M) int {
 	return m.Run()
 }
 
-// generatePreview runs the built mdpeek on a document in testdata and returns the path of the HTML it wrote.
 func generatePreview(t *testing.T, document string, args ...string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -163,7 +162,6 @@ type preview struct {
 	blocked  map[network.RequestID]bool
 }
 
-// openPreview opens the file in a new tab and returns when the page has loaded.
 // beforeLoad runs after the recording starts and before the navigation, such as adding a script to every new document.
 func openPreview(t *testing.T, path string, scheme colorScheme, beforeLoad ...chromedp.Action[chromedp.Void]) *preview {
 	t.Helper()
@@ -214,7 +212,6 @@ func (p *preview) record(event any) {
 	}
 }
 
-// waitForDiagrams waits until the initialization script has handled every block.
 func (p *preview) waitForDiagrams() {
 	p.t.Helper()
 	if err := p.poll(`document.documentElement.dataset.mermaidDone === "1"`); err != nil {
@@ -222,7 +219,6 @@ func (p *preview) waitForDiagrams() {
 	}
 }
 
-// poll waits until the expression is true in the page.
 func (p *preview) poll(expression string) error {
 	_, err := chromedp.Run(p.ctx, chromedp.Poll[bool](expression, chromedp.WithPollingTimeout(30*time.Second)))
 	return err

@@ -9,7 +9,6 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// The checks of a page with diagrams from untrusted sources, with and without the CSP.
 // A request to another host is checked only with the CSP, because the CSP is what stops it.
 func TestDiagramsFromUntrustedSourcesRunNoScriptAndLeaveThePageOutsideThemAsItIs(t *testing.T) {
 	baseline := pageAppearance(openPreview(t, generatePreview(t, "untrusted-baseline.md"), light))

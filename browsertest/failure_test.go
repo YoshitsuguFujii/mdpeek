@@ -7,7 +7,6 @@ import (
 	"github.com/chromedp/cdproto/page"
 )
 
-// assertFailed checks that a block shows why it failed, keeps its source readable, and shows no diagram.
 func assertFailed(t *testing.T, index int, b block, source string) {
 	t.Helper()
 	if b.State != "error" {

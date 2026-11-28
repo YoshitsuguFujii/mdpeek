@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// assertRendered checks each block against the labels that its diagram must show, in order.
 func assertRendered(t *testing.T, blocks []block, labels [][]string) {
 	t.Helper()
 	if len(blocks) != len(labels) {
