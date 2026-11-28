@@ -392,6 +392,9 @@ for (const [name, line] of [
   ["a line with a space in the version", "dompurify@3.4.17 "],
   ["a line with a / outside the scope", "d3/path@1.0.9"],
   ["a line with a second @", "dompurify@3.4.17@1"],
+  ["a line with a version range", "dompurify@^3.0.0"],
+  ["a line with a dist-tag", "dompurify@latest"],
+  ["a line with a version of two numbers", "dompurify@3.4"],
 ]) {
   const list = `mermaid@12.3.0\n${line}\n`;
 
@@ -425,6 +428,16 @@ test("an audit of a bundled list with a blank line between packages skips the bl
   await audit(undefined, { assetsDir: assets, registry });
 
   assert.deepEqual(registry.audited.sort(), ["@braintree/sanitize-url@7.1.2", "d3-path@1.0.9"]);
+});
+
+test("an audit of a bundled list with pre-release and build versions audits those versions", async () => {
+  const assets = await mkdtemp(join(tmpdir(), "mdpeek-assets-"));
+  await writeFile(join(assets, "mermaid.bundled.txt"), "mermaid@12.3.0-rc.1\ndompurify@3.4.17+build.5\n");
+  const registry = await fakeRegistry();
+
+  await audit(undefined, { assetsDir: assets, registry });
+
+  assert.deepEqual(registry.audited.sort(), ["dompurify@3.4.17+build.5", "mermaid@12.3.0-rc.1"]);
 });
 
 test("an audit of a version audits exactly the packages an update to that version lists", async () => {

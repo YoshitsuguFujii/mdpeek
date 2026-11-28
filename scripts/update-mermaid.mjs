@@ -200,7 +200,7 @@ export async function audit(version, { assetsDir, registry = npmRegistry }) {
   }
 }
 
-const LISTED_PACKAGE = /^((?:@[^\s/@]+\/)?[^\s/@]+)@([^\s/@]+)$/;
+const LISTED_PACKAGE = /^((?:@[^\s/@]+\/)?[^\s/@]+)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/;
 
 function listedPackages(list) {
   const packages = list
