@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   audit,
@@ -271,6 +272,16 @@ for (const [name, options, message] of [
     assert.equal(await readFile(join(assets, "MERMAID_VERSION"), "utf8"), "version: 1.0.0\n");
   });
 }
+
+test("the script run through a symlinked path runs its command", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mdpeek-link-"));
+  const link = join(dir, "update-mermaid.mjs");
+  await symlink(fileURLToPath(new URL("./update-mermaid.mjs", import.meta.url)), link);
+
+  const result = spawnSync(process.execPath, [link], { encoding: "utf8" });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /usage: node scripts\/update-mermaid\.mjs/);
+});
 
 for (const [name, options, code] of [
   ["no vulnerabilities", {}, 0],
