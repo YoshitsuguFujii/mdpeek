@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -76,7 +77,12 @@ func TestBundledPackageListNamesEveryPackagePathLeftInTheBundle(t *testing.T) {
 	missing := map[string]bool{}
 	path := regexp.MustCompile(`node_modules/\.pnpm/([^/"\s]+)/node_modules/((?:@[^/"\s]+/)?[^/"\s]+)/`)
 	for _, match := range path.FindAllStringSubmatch(readAsset(t, "mermaid.min.js"), -1) {
-		if id := pnpmPackageID(match[1], match[2]); !listed[id] && !missing[id] {
+		id, err := pnpmPackageID(match[1], match[2])
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		if !listed[id] && !missing[id] {
 			missing[id] = true
 			t.Errorf("assets/mermaid.min.js contains the path of %s, which assets/mermaid.bundled.txt lacks", id)
 		}
@@ -84,7 +90,37 @@ func TestBundledPackageListNamesEveryPackagePathLeftInTheBundle(t *testing.T) {
 }
 
 // pnpmPackageID reads name@version from the directory pnpm installs a package in, such as d3-transition@3.0.1_d3-selection@3.0.0.
-func pnpmPackageID(dir, name string) string {
-	version, _, _ := strings.Cut(dir[len(strings.ReplaceAll(name, "/", "+"))+1:], "_")
-	return name + "@" + version
+func pnpmPackageID(dir, name string) (string, error) {
+	prefix := strings.ReplaceAll(name, "/", "+") + "@"
+	rest, ok := strings.CutPrefix(dir, prefix)
+	if !ok {
+		return "", fmt.Errorf("the pnpm directory %s of %s does not start with %s; update the extraction before trusting the package list", dir, name, prefix)
+	}
+	version, _, _ := strings.Cut(rest, "_")
+	return name + "@" + version, nil
+}
+
+func TestPnpmPackageIDReadsTheNameAndVersionFromThePnpmDirectory(t *testing.T) {
+	for _, c := range []struct{ dir, name, want string }{
+		{"dompurify@3.4.17", "dompurify", "dompurify@3.4.17"},
+		{"@braintree+sanitize-url@7.1.2", "@braintree/sanitize-url", "@braintree/sanitize-url@7.1.2"},
+		{"d3-transition@3.0.1_d3-selection@3.0.0", "d3-transition", "d3-transition@3.0.1"},
+	} {
+		if got, err := pnpmPackageID(c.dir, c.name); err != nil || got != c.want {
+			t.Errorf("pnpmPackageID(%q, %q) = %q, %v; want %q", c.dir, c.name, got, err, c.want)
+		}
+	}
+}
+
+func TestPnpmPackageIDRejectsADirectoryThatDoesNotStartWithTheNameAndAnAt(t *testing.T) {
+	for _, c := range []struct{ dir, name string }{
+		{"d3", "dompurify"},
+		{"other@1.0.0", "dompurify"},
+		{"dompurify", "dompurify"},
+		{"@braintree/sanitize-url@7.1.2", "@braintree/sanitize-url"},
+	} {
+		if got, err := pnpmPackageID(c.dir, c.name); err == nil {
+			t.Errorf("pnpmPackageID(%q, %q) = %q, want an error for a directory of another layout", c.dir, c.name, got)
+		}
+	}
 }
