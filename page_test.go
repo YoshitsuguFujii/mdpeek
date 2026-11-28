@@ -68,6 +68,19 @@ func TestEveryInlineScriptIsAllowedByExactlyOneCSPHashAndNothingElseIs(t *testin
 	}
 }
 
+// The browser turns CR into LF and NUL into U+FFFD before it hashes an inline script, so either would make its CSP hash miss.
+func TestNoInlineScriptHasACarriageReturnOrNUL(t *testing.T) {
+	for name, source := range map[string]string{"with mermaid": documentWithMermaid, "without mermaid": documentNamingMermaid} {
+		t.Run(name, func(t *testing.T) {
+			for i, script := range inlineScripts(t, renderPage(t, source, "diagram.md")) {
+				if n := strings.Count(script, "\r") + strings.Count(script, "\x00"); n > 0 {
+					t.Errorf("script %d has %d carriage returns or NULs", i, n)
+				}
+			}
+		})
+	}
+}
+
 func TestPageWithMermaidRunsTheLibraryThenTheInitializerThenTheBackToTopScript(t *testing.T) {
 	scripts := inlineScripts(t, renderPage(t, documentWithMermaid, "diagram.md"))
 	backToTop := inlineScripts(t, renderPage(t, documentNotMentioningMermaid, "diagram.md"))
