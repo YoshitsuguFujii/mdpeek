@@ -76,11 +76,15 @@ func TestBundledPackageListNamesEveryPackagePathLeftInTheBundle(t *testing.T) {
 	missing := map[string]bool{}
 	path := regexp.MustCompile(`node_modules/\.pnpm/([^/"\s]+)/node_modules/((?:@[^/"\s]+/)?[^/"\s]+)/`)
 	for _, match := range path.FindAllStringSubmatch(readAsset(t, "mermaid.min.js"), -1) {
-		dir, name := match[1], match[2]
-		version, _, _ := strings.Cut(dir[len(strings.ReplaceAll(name, "/", "+"))+1:], "_")
-		if id := name + "@" + version; !listed[id] && !missing[id] {
+		if id := pnpmPackageID(match[1], match[2]); !listed[id] && !missing[id] {
 			missing[id] = true
 			t.Errorf("assets/mermaid.min.js contains the path of %s, which assets/mermaid.bundled.txt lacks", id)
 		}
 	}
+}
+
+// pnpmPackageID reads name@version from the directory pnpm installs a package in, such as d3-transition@3.0.1_d3-selection@3.0.0.
+func pnpmPackageID(dir, name string) string {
+	version, _, _ := strings.Cut(dir[len(strings.ReplaceAll(name, "/", "+"))+1:], "_")
+	return name + "@" + version
 }
