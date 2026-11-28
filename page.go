@@ -92,11 +92,17 @@ func render(path string, source []byte, title string) ([]byte, error) {
 }
 
 func pageScripts(doc markdownDocument) []template.JS {
-	return []template.JS{template.JS(backToTopScript)}
+	if !doc.HasMermaid {
+		return []template.JS{template.JS(backToTopScript)}
+	}
+	return []template.JS{template.JS(mermaidLibrary), template.JS(mermaidInitScript), template.JS(backToTopScript)}
 }
 
 func pageStyles(doc markdownDocument) template.CSS {
-	return template.CSS(stylesheet)
+	if !doc.HasMermaid {
+		return template.CSS(stylesheet)
+	}
+	return template.CSS(stylesheet + mermaidStylesheet)
 }
 
 func scriptHashes(scripts []template.JS) []string {

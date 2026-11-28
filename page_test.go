@@ -1,0 +1,128 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"html"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const (
+	documentWithMermaid      = "# 図\n\n```mermaid\ngraph TD\n  A-->B\n```\n"
+	documentNamingMermaid    = "# 図\n\n`mermaid` の図は\n\n```mermaidx\ngraph TD\n```\n"
+	documentWithoutTheTopics = "# 図\n\n本文\n"
+)
+
+var (
+	scriptElement = regexp.MustCompile(`(?s)<script([^>]*)>(.*?)</script>`)
+	cspContent    = regexp.MustCompile(`<meta http-equiv="Content-Security-Policy" content="([^"]*)">`)
+	scriptSource  = regexp.MustCompile(`script-src([^;]*)`)
+	styleElement  = regexp.MustCompile(`(?s)<style>(.*?)</style>`)
+	titleElement  = regexp.MustCompile(`<title>.*?</title>`)
+	backToTopLink = regexp.MustCompile(`<a class="back-to-top"[^>]*>.*?</a>`)
+)
+
+func renderPage(t *testing.T, source, title string) string {
+	t.Helper()
+	page, err := render("/home/user/notes/diagram.md", []byte(source), title)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(page)
+}
+
+func inlineScripts(t *testing.T, page string) []string {
+	t.Helper()
+	var scripts []string
+	for _, match := range scriptElement.FindAllStringSubmatch(page, -1) {
+		if match[1] != "" {
+			t.Errorf("script element has attributes %q", match[1])
+		}
+		scripts = append(scripts, match[2])
+	}
+	return scripts
+}
+
+func TestEveryInlineScriptIsAllowedByExactlyOneCSPHashAndNothingElseIs(t *testing.T) {
+	for name, source := range map[string]string{"with mermaid": documentWithMermaid, "without mermaid": documentNamingMermaid} {
+		t.Run(name, func(t *testing.T) {
+			page := renderPage(t, source, "diagram.md")
+			var hashes []string
+			for _, script := range inlineScripts(t, page) {
+				digest := sha256.Sum256([]byte(script))
+				hashes = append(hashes, "'sha256-"+base64.StdEncoding.EncodeToString(digest[:])+"'")
+			}
+			policy := html.UnescapeString(cspContent.FindStringSubmatch(page)[1])
+			allowed := strings.Fields(scriptSource.FindStringSubmatch(policy)[1])
+			slices.Sort(hashes)
+			slices.Sort(allowed)
+			if !slices.Equal(allowed, hashes) {
+				t.Errorf("script-src allows %q, inline scripts hash to %q", allowed, hashes)
+			}
+		})
+	}
+}
+
+func TestPageWithMermaidRunsTheLibraryThenTheInitializerThenTheBackToTopScript(t *testing.T) {
+	scripts := inlineScripts(t, renderPage(t, documentWithMermaid, "diagram.md"))
+	backToTop := inlineScripts(t, renderPage(t, documentWithoutTheTopics, "diagram.md"))
+
+	if len(scripts) != 3 {
+		t.Fatalf("page has %d scripts, want 3", len(scripts))
+	}
+	if !strings.HasPrefix(scripts[0], "/*!") || !strings.HasSuffix(scripts[0], readAsset(t, "mermaid.min.js")) {
+		t.Error("first script is not the bundled mermaid with its license comment")
+	}
+	if scripts[1] == scripts[0] || scripts[1] == backToTop[0] {
+		t.Error("second script is not the initializer")
+	}
+	if scripts[2] != backToTop[0] {
+		t.Error("last script is not the back-to-top script")
+	}
+}
+
+func TestBundledMermaidCarriesTheNoticeOfEveryBundledPackage(t *testing.T) {
+	library := inlineScripts(t, renderPage(t, documentWithMermaid, "diagram.md"))[0]
+	comment, _, closed := strings.Cut(strings.TrimPrefix(library, "/*!"), "*/")
+	if !closed {
+		t.Fatal("license comment is not closed")
+	}
+	for _, pkg := range strings.Fields(readAsset(t, "mermaid.bundled.txt")) {
+		if !strings.Contains(comment, pkg+" ") {
+			t.Errorf("license comment does not name %s", pkg)
+		}
+	}
+}
+
+func TestPageWithoutAMermaidBlockCarriesNoMermaidScriptStyleOrNotice(t *testing.T) {
+	page := renderPage(t, documentNamingMermaid, "diagram.md")
+	plain := renderPage(t, documentWithoutTheTopics, "diagram.md")
+
+	if scripts := inlineScripts(t, page); len(scripts) != 1 {
+		t.Errorf("page has %d scripts, want only the back-to-top script", len(scripts))
+	}
+	if got, want := styleElement.FindStringSubmatch(page)[1], styleElement.FindStringSubmatch(plain)[1]; got != want {
+		t.Errorf("style differs from a page that does not mention mermaid:\n%s", got)
+	}
+	if strings.Contains(page, "@mermaid-js/tiny@") {
+		t.Error("page carries the mermaid notice")
+	}
+	if style := styleElement.FindStringSubmatch(renderPage(t, documentWithMermaid, "diagram.md"))[1]; !strings.HasPrefix(style, styleElement.FindStringSubmatch(plain)[1]) || len(style) == len(styleElement.FindStringSubmatch(plain)[1]) {
+		t.Error("page with mermaid does not add its style after the common style")
+	}
+}
+
+func TestTitleAndBackToTopButtonDoNotDependOnMermaid(t *testing.T) {
+	with := renderPage(t, documentWithMermaid, "レビュー資料")
+	without := renderPage(t, documentWithoutTheTopics, "レビュー資料")
+
+	if got := titleElement.FindString(with); got != "<title>レビュー資料</title>" || got != titleElement.FindString(without) {
+		t.Errorf("title with mermaid = %q, without = %q", got, titleElement.FindString(without))
+	}
+	if got, want := backToTopLink.FindString(with), backToTopLink.FindString(without); got == "" || got != want {
+		t.Errorf("back-to-top button with mermaid = %q, without = %q", got, want)
+	}
+}
