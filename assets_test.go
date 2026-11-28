@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,16 @@ func TestEmbeddedMermaidLibraryCannotEndTheInlineScriptEarly(t *testing.T) {
 	}
 	if end, want := strings.Index(mermaidLibrary, "*/"), len("/*!\n"+mermaidNotice); end != want {
 		t.Errorf("the license comment ends at %d, before the end of assets/mermaid.NOTICE.txt at %d", end, want)
+	}
+}
+
+func TestBundledPackageListNamesTheBundleAndMermaidAtTheRecordedVersion(t *testing.T) {
+	listed := strings.Split(readAsset(t, "mermaid.bundled.txt"), "\n")
+	version := recordedField(t, "version")
+	for _, want := range []string{"@mermaid-js/tiny@" + version, "mermaid@" + version} {
+		if !slices.Contains(listed, want) {
+			t.Errorf("assets/mermaid.bundled.txt lacks %s, so the audit of the list does not cover it", want)
+		}
 	}
 }
 
