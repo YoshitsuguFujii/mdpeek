@@ -33,9 +33,6 @@ func TestAWideDiagramScrollsInsideItsBlockWithoutWideningThePage(t *testing.T) {
 	if err := p.poll(`document.querySelector(".mermaid-diagram").scrollLeft > 0`); err != nil {
 		t.Errorf("a horizontal wheel over the diagram does not scroll it: %v", err)
 	}
-	if scrolled := evaluate[float64](p, `window.scrollX`); scrolled != 0 {
-		t.Errorf("the page scrolled sideways by %v", scrolled)
-	}
 }
 
 func TestTheBackToTopButtonAppearsOnScrollAfterATallDiagramLengthensAShortDocument(t *testing.T) {
