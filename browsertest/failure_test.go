@@ -12,11 +12,11 @@ func assertFailed(t *testing.T, index int, b block, source string) {
 	if b.State != "error" {
 		t.Errorf("block %d: state %q, want error", index, b.State)
 	}
-	if strings.TrimSpace(b.Error) == "" {
-		t.Errorf("block %d: no reason is shown", index)
+	if strings.TrimSpace(b.Error) == "" || !b.ErrorShown {
+		t.Errorf("block %d: reason %q, shown %v; want a reason that is shown", index, b.Error, b.ErrorShown)
 	}
-	if strings.TrimSpace(b.Source) != source {
-		t.Errorf("block %d: source %q, want %q", index, b.Source, source)
+	if strings.TrimSpace(b.Source) != source || !b.SourceShown {
+		t.Errorf("block %d: source %q, shown %v; want %q shown", index, b.Source, b.SourceShown, source)
 	}
 	if b.HasDiagram || b.ErrorIcon {
 		t.Errorf("block %d: shows a diagram (%v) or mermaid's error diagram (%v)", index, b.HasDiagram, b.ErrorIcon)
@@ -63,8 +63,8 @@ func TestEveryDiagramFailsAndTheTextStaysWhenMermaidCannotBeLoaded(t *testing.T)
 		t.Fatalf("got %d blocks, want 5", len(blocks))
 	}
 	for i, b := range blocks {
-		if b.State != "error" || strings.TrimSpace(b.Error) == "" || b.HasDiagram {
-			t.Errorf("block %d: state %q, reason %q, diagram %v; want an error with a reason and no diagram", i, b.State, b.Error, b.HasDiagram)
+		if b.State != "error" || strings.TrimSpace(b.Error) == "" || !b.ErrorShown || !b.SourceShown || b.HasDiagram {
+			t.Errorf("block %d: state %q, reason %q shown %v, source shown %v, diagram %v; want an error with its reason and source shown and no diagram", i, b.State, b.Error, b.ErrorShown, b.SourceShown, b.HasDiagram)
 		}
 	}
 	assertTextShown(t, p, "Diagrams")

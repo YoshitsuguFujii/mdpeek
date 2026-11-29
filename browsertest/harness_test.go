@@ -272,28 +272,38 @@ func (p *preview) pageRequests() []string {
 
 // block is what a reader of the page sees of one mermaid block.
 type block struct {
-	State      string
-	Diagram    string
-	HasDiagram bool
-	Error      string
-	Source     string
-	ErrorIcon  bool
+	State        string
+	Diagram      string
+	HasDiagram   bool
+	DiagramShown bool
+	Error        string
+	ErrorShown   bool
+	Source       string
+	SourceShown  bool
+	ErrorIcon    bool
 }
 
+// innerText is not used for the shown flags: it returns the textContent of an element that is not rendered.
 func (p *preview) blocks() []block {
 	p.t.Helper()
-	return evaluate[[]block](p, `[...document.querySelectorAll(".mermaid-block")].map((b) => ({
-  State: b.dataset.mermaidState,
-  Diagram: (() => {
-    const svg = b.querySelector(".mermaid-diagram svg")?.cloneNode(true);
-    svg?.querySelectorAll("style").forEach((style) => style.remove());
-    return svg?.textContent ?? "";
-  })(),
-  HasDiagram: b.querySelector(".mermaid-diagram") !== null,
-  Error: b.querySelector(".mermaid-error")?.textContent ?? "",
-  Source: b.querySelector(".mermaid-source").textContent,
-  ErrorIcon: b.querySelector(".error-icon") !== null,
-}))`)
+	return evaluate[[]block](p, `[...document.querySelectorAll(".mermaid-block")].map((b) => {
+  const shown = (element) => element?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ?? false;
+  return {
+    State: b.dataset.mermaidState,
+    Diagram: (() => {
+      const svg = b.querySelector(".mermaid-diagram svg")?.cloneNode(true);
+      svg?.querySelectorAll("style").forEach((style) => style.remove());
+      return svg?.textContent ?? "";
+    })(),
+    HasDiagram: b.querySelector(".mermaid-diagram") !== null,
+    DiagramShown: shown(b.querySelector(".mermaid-diagram svg")),
+    Error: b.querySelector(".mermaid-error")?.textContent ?? "",
+    ErrorShown: shown(b.querySelector(".mermaid-error")),
+    Source: b.querySelector(".mermaid-source").textContent,
+    SourceShown: shown(b.querySelector(".mermaid-source")),
+    ErrorIcon: b.querySelector(".error-icon") !== null,
+  };
+})`)
 }
 
 // strayBodyElements returns the elements directly in <body> that the page does not put there, such as what mermaid leaves behind.

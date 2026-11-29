@@ -14,6 +14,9 @@ func assertRendered(t *testing.T, blocks []block, labels [][]string) {
 		if b.State != "rendered" || b.Error != "" {
 			t.Errorf("block %d: state %q, error %q; want rendered without an error", i, b.State, b.Error)
 		}
+		if !b.DiagramShown || b.SourceShown {
+			t.Errorf("block %d: diagram shown %v, source shown %v; want the diagram in place of its source", i, b.DiagramShown, b.SourceShown)
+		}
 		for _, label := range labels[i] {
 			if !strings.Contains(b.Diagram, label) {
 				t.Errorf("block %d: diagram text %q does not show %q", i, b.Diagram, label)
