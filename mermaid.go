@@ -13,6 +13,7 @@ var mermaidLibrary = "/*!\n" + mermaidNotice + "*/\n" + mermaidBundle
 
 // Diagram sources and mermaid's messages are set with textContent; only SVG that mermaid produced under strict is set as HTML.
 // mermaid removes the elements with the diagram id; its uppercase letter keeps it apart from goldmark's lowercase heading ids.
+// The catch removes a diagram that is already inserted: a throw after prepend would otherwise leave the diagram next to the error.
 const mermaidInitScript = `(async () => {
   const blocks = [...document.querySelectorAll(".mermaid-block")];
   const finish = () => { document.documentElement.dataset.mermaidDone = "1"; };

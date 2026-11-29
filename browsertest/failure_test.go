@@ -92,6 +92,7 @@ func TestOnlyTheDiagramTypesThatTheBundledMermaidLacksFail(t *testing.T) {
 }
 
 // The page script is not changed: a script that Chrome adds to the document makes inserting the second diagram throw after it is inserted.
+// It replaces Element.prototype.prepend, which the page script inserts a diagram with; if the page stops using prepend, nothing throws and the reason check fails.
 const insertionFailsForTheSecondBlock = `const prepend = Element.prototype.prepend;
 Element.prototype.prepend = function (...nodes) {
   prepend.apply(this, nodes);
