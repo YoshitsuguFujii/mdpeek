@@ -44,16 +44,23 @@ func TestEachReadmeLinksToTheOtherLanguageRightAfterItsTitle(t *testing.T) {
 }
 
 func TestEachReadmeNamesTheBundledMermaidVersion(t *testing.T) {
-	mention := regexp.MustCompile("@mermaid-js/tiny@([0-9][^\\s`)]*)")
 	want := recordedField(t, "version")
-	for _, name := range []string{"README.md", "README_jp.md"} {
-		versions := mention.FindAllStringSubmatch(readReadme(t, name), -1)
-		if len(versions) == 0 {
-			t.Errorf("%s does not name @mermaid-js/tiny@<version>", name)
-		}
-		for _, version := range versions {
-			if version[1] != want {
-				t.Errorf("%s names @mermaid-js/tiny@%s, MERMAID_VERSION records %s", name, version[1], want)
+	for _, mention := range []struct {
+		name    string
+		pattern *regexp.Regexp
+	}{
+		{"@mermaid-js/tiny@<version>", regexp.MustCompile("@mermaid-js/tiny@([0-9][^\\s`)]*)")},
+		{"mermaid <version>", regexp.MustCompile(`\bmermaid ([0-9][^\s)）]*)`)},
+	} {
+		for _, name := range []string{"README.md", "README_jp.md"} {
+			versions := mention.pattern.FindAllStringSubmatch(readReadme(t, name), -1)
+			if len(versions) == 0 {
+				t.Errorf("%s does not name %s", name, mention.name)
+			}
+			for _, version := range versions {
+				if version[1] != want {
+					t.Errorf("%s names %s as %s, MERMAID_VERSION records %s", name, mention.name, version[1], want)
+				}
 			}
 		}
 	}
