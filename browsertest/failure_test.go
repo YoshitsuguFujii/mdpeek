@@ -80,6 +80,11 @@ func TestOnlyTheDiagramTypesThatTheBundledMermaidLacksFail(t *testing.T) {
 	assertRendered(t, []block{blocks[0], blocks[3]}, [][]string{{"Before the unsupported ones"}, {"After the unsupported ones"}})
 	assertFailed(t, 1, blocks[1], "mindmap\n  root((Plans))\n    Idea")
 	assertFailed(t, 2, blocks[2], "architecture-beta\n  service api(server)[API]")
+	for _, i := range []int{1, 2} {
+		if !strings.HasPrefix(blocks[i].Error, "No diagram type detected") {
+			t.Errorf("block %d: reason %q, want mermaid's message that it does not know the diagram type", i, blocks[i].Error)
+		}
+	}
 	assertTextShown(t, p, "The text after the diagrams.")
 	if stray := p.strayBodyElements(); len(stray) != 0 {
 		t.Errorf("elements left in <body>: %q", stray)
