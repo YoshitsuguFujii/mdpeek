@@ -93,7 +93,7 @@ Element.prototype.prepend = function (...nodes) {
   if (this === document.querySelectorAll(".mermaid-block")[1]) throw new Error("inserting the diagram failed");
 };`
 
-func TestADiagramThatFailsAfterItIsInsertedShowsOnlyTheErrorAndTheNextOnesStillRender(t *testing.T) {
+func TestADiagramThatFailsAfterItIsInsertedShowsOnlyTheErrorAndTheDiagramsAroundItStayRendered(t *testing.T) {
 	p := openPreview(t, generatePreview(t, "diagrams.md"), light,
 		call(page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: insertionFailsForTheSecondBlock}))
 	p.waitForDiagrams()
@@ -105,5 +105,5 @@ func TestADiagramThatFailsAfterItIsInsertedShowsOnlyTheErrorAndTheNextOnesStillR
 	if !strings.Contains(blocks[1].Error, "inserting the diagram failed") {
 		t.Errorf("block 1: reason %q does not tell what failed", blocks[1].Error)
 	}
-	assertRendered(t, blocks[2:], [][]string{{"受付", "承認待ち"}, {`1 < 2 & 3 > 2 "double" 'single'`}, {"Indented first", "Indented second"}})
+	assertRendered(t, []block{blocks[0], blocks[2], blocks[3], blocks[4]}, [][]string{{"Request arrives"}, {"受付", "承認待ち"}, {`1 < 2 & 3 > 2 "double" 'single'`}, {"Indented first", "Indented second"}})
 }
