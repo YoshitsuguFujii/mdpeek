@@ -6,22 +6,26 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
+
+// The diagrams of untrusted.md call pwn; it is defined before the page loads, so a callback that gets bound sets the marker.
+var definePwn = call(page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: `window.pwn = () => { window.__pwned = true; };`})
 
 // A request to another host is checked only with the CSP, because the CSP is what stops it.
 func TestDiagramsFromUntrustedSourcesRunNoScriptAndLeaveThePageOutsideThemAsItIs(t *testing.T) {
 	baseline := pageAppearance(openPreview(t, generatePreview(t, "untrusted-baseline.md"), light))
-	page := generatePreview(t, "untrusted.md")
+	untrusted := generatePreview(t, "untrusted.md")
 	for _, c := range []struct {
 		name string
 		path string
 	}{
-		{"with the CSP", page},
-		{"without the CSP", withoutCSP(t, page)},
+		{"with the CSP", untrusted},
+		{"without the CSP", withoutCSP(t, untrusted)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := openPreview(t, c.path, light)
+			p := openPreview(t, c.path, light, definePwn)
 			p.waitForDiagrams()
 			assertNotPwned(t, p, "after rendering")
 			p.clickEveryDiagramElement()

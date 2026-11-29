@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/chromedp/chromedp"
 )
 
 // The tests in this file make each detector see what it looks for, so that a check that finds nothing means something.
@@ -12,6 +14,37 @@ func TestAnInlineEventHandlerThatRunsSetsTheMarkerThatTheSecurityTestsRead(t *te
 	p := openPreview(t, writePage(t, `<!doctype html><img src="missing.png" onerror="window.__pwned = true">`), light)
 	if err := p.poll(`window.__pwned === true`); err != nil {
 		t.Errorf("window.__pwned is not set after the handler ran: %v", err)
+	}
+}
+
+func TestADiagramCallbackToPwnThatGetsBoundSetsTheMarkerWhenTheDiagramIsClicked(t *testing.T) {
+	preview := generatePreview(t, "diagrams.md")
+	for _, c := range []struct {
+		name string
+		path string
+	}{
+		{"with the CSP", preview},
+		{"without the CSP", withoutCSP(t, preview)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := openPreview(t, c.path, light, definePwn)
+			p.waitForDiagrams()
+			evaluate[string](p, `(async () => {
+  mermaid.initialize({ startOnLoad: false, securityLevel: "loose" });
+  const { svg, bindFunctions } = await mermaid.render("mdpeekProbe-callback", "flowchart LR\n  A[Call]\n  click A call pwn()");
+  const diagram = document.createElement("div");
+  diagram.className = "mermaid-diagram";
+  diagram.innerHTML = svg;
+  document.querySelector("main").append(diagram);
+  bindFunctions(diagram);
+  return "";
+})()`, chromedp.EvalAwaitPromise)
+			assertNotPwned(t, p, "before clicking the diagrams")
+			p.clickEveryDiagramElement()
+			if err := p.poll(`window.__pwned === true`); err != nil {
+				t.Errorf("window.__pwned is not set after the bound callback was clicked: %v", err)
+			}
+		})
 	}
 }
 
